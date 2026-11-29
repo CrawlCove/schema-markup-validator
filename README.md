@@ -1,10 +1,10 @@
-<a href="https://crawlcove.com/download?utm_source=github&utm_medium=readme&utm_campaign=schema-markup-validator"><img src="https://raw.githubusercontent.com/CrawlCove/.github/main/banners/schema-markup-validator.svg" width="1200" alt="schema-markup-validator: Check every schema.org node on a page against the required and recommended properties for rich results." /></a>
+<a href="https://crawlcove.com/download?utm_source=github&utm_medium=referral&utm_campaign=schema-markup-validator"><img src="https://raw.githubusercontent.com/CrawlCove/.github/main/banners/schema-markup-validator.svg" width="1200" alt="schema-markup-validator: Check every schema.org node on a page against the required and recommended properties for rich results." /></a>
 
 # schema-markup-validator
 
 A **schema markup validator** CLI for Schema.org JSON-LD: extract every `<script type="application/ld+json">` block from a page (or a file, or stdin), parse it and say exactly why it doesn't parse when it doesn't, flatten `@graph`, and check each node against the properties Google's rich-result documentation **requires** and **recommends** for Article, Product, Offer, FAQPage, BreadcrumbList, Organization, LocalBusiness, Event, Recipe, HowTo, JobPosting, VideoObject, SoftwareApplication and more. Also catches the mistakes that are provably mistakes: wrong casing of a type, a missing `@context`, a relative URL, a date that isn't ISO 8601, a breadcrumb with gaps in its positions. Non-zero exit code for CI.
 
-Need to write the markup instead? [crawlcove.com/tools/schema-markup-generator](https://crawlcove.com/tools/schema-markup-generator?utm_source=github&utm_medium=schema-markup-validator) builds it; paste the result back through this tool to check it.
+Need to write the markup instead? [crawlcove.com/tools/schema-markup-generator](https://crawlcove.com/tools/schema-markup-generator?utm_source=github&utm_medium=referral&utm_campaign=schema-markup-validator) builds it; paste the result back through this tool to check it.
 
 <img src="docs/demo.svg" width="980" alt="Terminal recording: validating a product page on the SEO test site finds invalid JSON in one block and a Product with no name in the other">
 
@@ -105,9 +105,9 @@ Recommended-property warnings are raised only for top-level nodes, the entities 
 
 ## Works with CrawlCove
 
-This validates one page. [Crawl Cove](https://crawlcove.com/?utm_source=github&utm_medium=schema-markup-validator), the desktop SEO crawler, runs the same schema-validity check across a whole-site crawl, reports every page that should carry structured data and doesn't, and tracks both over time.
+This validates one page. [Crawl Cove](https://crawlcove.com/?utm_source=github&utm_medium=referral&utm_campaign=schema-markup-validator), the desktop SEO crawler, runs the same schema-validity check across a whole-site crawl, reports every page that should carry structured data and doesn't, and tracks both over time.
 
-This repo has its own page on crawlcove.com: [Crawl Cove schema validator CLI](https://crawlcove.com/open-source/crawlcove-schema-validator?utm_source=github&utm_medium=schema-markup-validator).
+This repo has its own page on crawlcove.com: [Crawl Cove schema validator CLI](https://crawlcove.com/open-source/crawlcove-schema-validator?utm_source=github&utm_medium=referral&utm_campaign=schema-markup-validator).
 
 ## Related tools
 
