@@ -10,10 +10,11 @@
  * desktop crawler, extended with recommended properties and nested shapes
  * (FAQ questions, breadcrumb items, offers, ratings).
  *
- * Deliberately does NOT reject a type it has never heard of: schema.org has
- * ~800 types and a rare one is more likely real than wrong. It does catch the
- * mistakes that are provably mistakes — wrong casing of a known type, a
- * missing @context, a relative URL, a date that is not ISO 8601.
+ * Every type and property name is also checked against the schema.org
+ * vocabulary (src/vocab.ts, built by scripts/build-vocab.mjs). A name it does
+ * not define is a warning with the closest real name, never an error, so a
+ * pipeline only fails on the provable mistakes: wrong casing of a known type,
+ * a missing @context, a relative URL, a date that is not ISO 8601.
  */
 export type Severity = 'error' | 'warning';
 export interface Finding {

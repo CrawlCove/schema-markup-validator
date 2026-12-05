@@ -39,7 +39,7 @@ https://crawlcove.github.io/seo-test-site/products/ember.html
 npx github:CrawlCove/schema-markup-validator https://www.example.com/product/widget
 
 # global command, from the release tarball:
-npm install -g https://github.com/CrawlCove/schema-markup-validator/archive/refs/tags/v1.0.3.tar.gz
+npm install -g https://github.com/CrawlCove/schema-markup-validator/archive/refs/tags/v1.1.0.tar.gz
 schema-validator --version
 ```
 
@@ -90,6 +90,11 @@ Recommended-property warnings are raised only for top-level nodes, the entities 
 | `wrong-context` | warning | The context is not schema.org. | Use `https://schema.org`. |
 | `missing-type` | error | A node with no `@type` describes nothing. | Add the `@type`. |
 | `type-case` | error | `product`, `FAQpage`, `Localbusiness`: types are case-sensitive and a wrong case is a different, non-existent type. | Use the exact schema.org spelling the message suggests. |
+| `unknown-type` | warning | The `@type` is not in the schema.org vocabulary (release 30.1), so nothing that reads schema.org knows what the node is. | Use the closest real type the message suggests (`Prodcut` → `Product`). |
+| `unknown-property` | warning | A property schema.org does not define (`auther`, `availabilty`), or `id`/`type` written without the `@`. | Use the name the message suggests. |
+| `property-case` | warning | `headLine`, `DatePublished`: property names are case-sensitive, and a wrong case is a different, unknown property. | Use the exact schema.org spelling. |
+| `property-not-on-type` | warning | A real schema.org property on a type schema.org does not define it for (`shippingDetails` on `Product`; it belongs on `Offer`). | Move it to the object it belongs on, or check the `@type`. |
+| `superseded-term` | warning | schema.org has replaced the type or property (`branchOf` → `parentOrganization`). | Use the replacement in new markup. |
 | `malformed-type` | error | `@type` should be a bare type name, not a URL or a phrase. | `"@type": "Product"` |
 | `missing-required` | error | A property Google's docs list as required for that type's rich result (`a or b` means either satisfies it). | Add it. Subtypes such as `BlogPosting` or `Restaurant` are checked against their parent's rules. |
 | `missing-recommended` | warning | A property Google lists as recommended; without it the rich result has fewer features or may not be eligible for some placements. | Add it when you have the data. |

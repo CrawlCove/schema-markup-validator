@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.0 — 2026-12-05
+
+- Every type and property name is now checked against the schema.org
+  vocabulary (release 30.1, `src/vocab.ts`, rebuilt by
+  `node scripts/build-vocab.mjs <version>`). New warnings: `unknown-type`,
+  `unknown-property`, `property-case`, `property-not-on-type` and
+  `superseded-term`, each with the closest real name ("auther" → "author").
+  All are warnings, so `--fail-on error` pipelines do not start failing.
+  Action annotations such as `query-input`, and blocks whose `@context` is not
+  schema.org or maps its own terms, are left alone. Same checks as
+  crawlcove.com/tools/schema-markup-validator.
+
 ## 1.0.3 — 2026-10-09
 
 - `Review`: the nested `itemReviewed` node now needs only a `name`, as Google's

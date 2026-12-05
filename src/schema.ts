@@ -10,11 +10,14 @@
  * desktop crawler, extended with recommended properties and nested shapes
  * (FAQ questions, breadcrumb items, offers, ratings).
  *
- * Deliberately does NOT reject a type it has never heard of: schema.org has
- * ~800 types and a rare one is more likely real than wrong. It does catch the
- * mistakes that are provably mistakes — wrong casing of a known type, a
- * missing @context, a relative URL, a date that is not ISO 8601.
+ * Every type and property name is also checked against the schema.org
+ * vocabulary (src/vocab.ts, built by scripts/build-vocab.mjs). A name it does
+ * not define is a warning with the closest real name, never an error, so a
+ * pipeline only fails on the provable mistakes: wrong casing of a known type,
+ * a missing @context, a relative URL, a date that is not ISO 8601.
  */
+
+import { domainsOf, isSchemaProperty, isSchemaType, properProperty, properType, propertiesOf, propertyNames, suggest, supersededBy, typeNames } from './vocabulary.js'
 
 export type Severity = 'error' | 'warning'
 
@@ -246,8 +249,64 @@ function ruleFor(type: string): { rule: TypeRule; via: string } | null {
   return null
 }
 
+const orList = (items: string[]): string => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} or ${items[items.length - 1]}`)
+
+/**
+ * Property names checked against the schema.org vocabulary: a typo or a
+ * wrong case is a property nothing reads, and a real property on the wrong
+ * type is outside what schema.org defines for it. Warnings, never errors.
+ */
+function vocabularyChecks(node: Record<string, unknown>, types: string[], path: string, block: number, into: Finding[]): void {
+  const schemaTypes = types.map((t) => (isSchemaType(t) ? t : properType(t))).filter((t): t is string => typeof t === 'string')
+  if (schemaTypes.length === 0) return
+  const allowed = new Set<string>()
+  for (const t of schemaTypes) for (const p of propertiesOf(t)) allowed.add(p)
+  const typeList = schemaTypes.join(' or ')
+  for (const key of Object.keys(node)) {
+    if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(key)) continue // @keywords, prefixed (og:title) or IRI keys
+    const at = path ? `${path}.${key}` : key
+    const annotation = /^(.+)-(input|output)$/.exec(key)
+    if (annotation && isSchemaProperty(annotation[1])) continue // an action annotation such as query-input
+    if (['id', 'type', 'context', 'graph'].includes(key)) {
+      into.push({ code: 'unknown-property', severity: 'warning', block, type: schemaTypes[0], message: `${at}: "${key}" is not a schema.org property. JSON-LD keywords start with an @ sign: did you mean "@${key}"?` })
+      continue
+    }
+    if (allowed.has(key)) {
+      const by = supersededBy(key)
+      if (by) into.push({ code: 'superseded-term', severity: 'warning', block, type: schemaTypes[0], message: `${at}: schema.org has replaced "${key}" with "${by}"; use "${by}" in new markup.` })
+      continue
+    }
+    if (isSchemaProperty(key)) {
+      const on = domainsOf(key).slice(0, 4)
+      into.push({ code: 'property-not-on-type', severity: 'warning', block, type: schemaTypes[0], message: `${at}: "${key}" is a schema.org property, but not one of ${typeList}'s${on.length ? `: schema.org defines it on ${orList(on)}` : ''}. Move it to the object it belongs on, or check the @type.` })
+      continue
+    }
+    const proper = properProperty(key)
+    if (proper) {
+      into.push({ code: 'property-case', severity: 'warning', block, type: schemaTypes[0], message: `${at}: property names are case-sensitive; "${key}" is read as an unknown property, not "${proper}".` })
+      continue
+    }
+    const guess = suggest(key, allowed)
+    const far = guess ? undefined : suggest(key, propertyNames())
+    const hint = guess ? ` Did you mean "${guess}"?` : far ? ` Did you mean "${far}"? schema.org defines that on ${orList(domainsOf(far).slice(0, 4))}, not on ${typeList}.` : ''
+    into.push({ code: 'unknown-property', severity: 'warning', block, type: schemaTypes[0], message: `${at}: "${key}" is not a schema.org property, so nothing that reads schema.org knows what it means.${hint}` })
+  }
+}
+
+/** True when a block's @context maps its own terms (an object with more than @vocab, @language or @base). */
+function definesTerms(parsed: unknown): boolean {
+  for (const o of Array.isArray(parsed) ? parsed : [parsed]) {
+    if (!isNode(o)) continue
+    const ctx = o['@context']
+    for (const c of Array.isArray(ctx) ? ctx : [ctx]) {
+      if (isNode(c) && Object.keys(c).some((k) => !['@vocab', '@language', '@base'].includes(k))) return true
+    }
+  }
+  return false
+}
+
 /** Validate one node and, recursively, the nodes nested in its properties. Pure. */
-function validateNode(node: Record<string, unknown>, block: number, path: string, into: Finding[], depth = 0, ownerIn: string | null = null, under: string | null = null): void {
+function validateNode(node: Record<string, unknown>, block: number, path: string, into: Finding[], depth = 0, ownerIn: string | null = null, under: string | null = null, vocab = true): void {
   if (depth > 8) return
   const types = typesOf(node)
   const label = path || '(top level)'
@@ -270,12 +329,18 @@ function validateNode(node: Record<string, unknown>, block: number, path: string
       into.push({ code: 'malformed-type', severity: 'error', block, type: t, message: `${label}: @type "${t}" is not a bare schema.org type name (no URL, spaces or punctuation).` })
       continue
     }
-    if (!KNOWN_TYPES.has(t)) {
-      const proper = KNOWN_LOWER.get(t.toLowerCase())
+    if (!KNOWN_TYPES.has(t) && !isSchemaType(t)) {
+      const proper = KNOWN_LOWER.get(t.toLowerCase()) ?? properType(t)
       if (proper) into.push({ code: 'type-case', severity: 'error', block, type: t, message: `${label}: @type "${t}" is not a schema.org type; types are case-sensitive and you probably mean "${proper}".` })
       else if (/^[a-z]/.test(t)) into.push({ code: 'type-case', severity: 'error', block, type: t, message: `${label}: @type "${t}" starts with a lower-case letter; schema.org types are CapitalCase.` })
+      else if (vocab) {
+        const guess = suggest(t, typeNames())
+        into.push({ code: 'unknown-type', severity: 'warning', block, type: t, message: `${label}: @type "${t}" is not a schema.org type, so nothing that reads schema.org can tell what this node is.${guess ? ` Did you mean "${guess}"?` : ''}` })
+      }
       continue
     }
+    const replacedBy = vocab ? supersededBy(t) : undefined
+    if (replacedBy) into.push({ code: 'superseded-term', severity: 'warning', block, type: t, message: `${label}: schema.org has replaced the type ${t} with ${replacedBy}; use ${replacedBy} in new markup.` })
     const r = ruleFor(t)
     if (r === null) continue
     for (const p of nameOnly ? r.rule.required.filter((x) => x === 'name') : r.rule.required) {
@@ -306,7 +371,7 @@ function validateNode(node: Record<string, unknown>, block: number, path: string
     const values = Array.isArray(value) ? value : [value]
     for (const v of values) {
       if (isNode(v)) {
-        validateNode(v, block, childPath, into, depth + 1, owner, key)
+        validateNode(v, block, childPath, into, depth + 1, owner, key, vocab)
         continue
       }
       if (typeof v !== 'string') continue
@@ -319,6 +384,7 @@ function validateNode(node: Record<string, unknown>, block: number, path: string
       }
     }
   }
+  if (vocab) vocabularyChecks(node, types, path, block, into)
   // Shape checks that need the parent: an FAQ with no Question children, a breadcrumb with no positions.
   if (types.includes('JobPosting')) {
     // Google: "The jobLocation property isn't required if applicantLocationRequirements
@@ -370,12 +436,14 @@ export function validateBlock(text: string, index: number): { report: BlockRepor
   const context = contextOf(parsed)
   if (context === null) findings.push({ code: 'missing-context', severity: 'error', block: index, message: `Block ${index + 1} has no @context; add "@context": "https://schema.org".` })
   else if (context !== '(object)' && !/^https?:\/\/schema\.org\/?$/i.test(context)) findings.push({ code: 'wrong-context', severity: 'warning', block: index, message: `Block ${index + 1} @context is "${context}", not https://schema.org.` })
+  // Names are only judged against schema.org when the block means schema.org.
+  const vocab = !(context !== null && !/schema\.org/i.test(context)) && !definesTerms(parsed)
   const nodes = nodesOf(parsed)
   if (nodes.length === 0) findings.push({ code: 'empty-block', severity: 'warning', block: index, message: `Block ${index + 1} parses but contains no nodes.` })
   const types: string[] = []
   nodes.forEach((n) => {
     types.push(...typesOf(n))
-    validateNode(n, index, '', findings)
+    validateNode(n, index, '', findings, 0, null, null, vocab)
   })
   return { report: { index, parsed: true, context, types, nodes: nodes.length }, findings }
 }

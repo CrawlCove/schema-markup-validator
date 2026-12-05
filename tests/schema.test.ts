@@ -34,7 +34,7 @@ describe('validateBlock (pure)', () => {
   })
   it('flags missing @context, wrong casing, missing @type, missing required and recommended, bad dates and relative URLs', () => {
     const r = validateBlock(JSON.stringify({ '@type': 'product', offers: { '@type': 'Offer', price: '10', priceCurrency: 'GBP', url: '/buy' }, review: { author: 'x' }, datePublished: '29/09/2026' }), 0)
-    expect(codes(r)).toEqual(['invalid-date', 'missing-context', 'missing-type', 'relative-url', 'type-case'])
+    expect(codes(r)).toEqual(['invalid-date', 'missing-context', 'missing-type', 'property-not-on-type', 'relative-url', 'type-case'])
     expect(r.findings.find((f) => f.code === 'type-case')?.message).toContain('"Product"')
   })
   it('applies parent rules to subtypes and does not reject unknown types', () => {
@@ -42,6 +42,31 @@ describe('validateBlock (pure)', () => {
     expect(r.findings).toEqual([])
     const missing = validateBlock(JSON.stringify({ ...ctx, '@type': 'MusicEvent', name: 'Gig' }), 0)
     expect(missing.findings.filter((f) => f.code === 'missing-required').map((f) => f.message)).toEqual([expect.stringContaining('"startDate"'), expect.stringContaining('"location"')])
+  })
+  it('checks names against the schema.org vocabulary and suggests the real one', () => {
+    const r = validateBlock(JSON.stringify({ ...ctx, '@type': 'Product', name: 'Mug', colour: 'red', auther: 'x', headLine: 'y', id: 'https://a.test/#p', shippingDetails: { '@type': 'OfferShippingDetails' }, offers: { '@type': 'Offer', price: '9', priceCurrency: 'GBP', availabilty: 'https://schema.org/InStock' } }), 0)
+    const msg = (code: string) => r.findings.filter((f) => f.code === code).map((f) => f.message)
+    expect(msg('unknown-property')).toEqual([
+      expect.stringContaining('offers.availabilty: "availabilty" is not a schema.org property, so nothing that reads schema.org knows what it means. Did you mean "availability"?'),
+      expect.stringContaining('Did you mean "color"?'),
+      expect.stringContaining('Did you mean "author"? schema.org defines that on CreativeWork or Rating, not on Product.'),
+      expect.stringContaining('did you mean "@id"?')
+    ])
+    expect(msg('property-case')).toEqual([expect.stringContaining('not "headline"')])
+    expect(msg('property-not-on-type')).toEqual([expect.stringContaining('schema.org defines it on Offer')])
+    expect(r.findings.every((f) => f.severity === 'warning' || f.code === 'missing-required' || f.code === 'missing-recommended')).toBe(true)
+    const typo = validateBlock(JSON.stringify({ ...ctx, '@type': 'Prodcut', name: 'Mug' }), 0)
+    expect(typo.findings).toEqual([expect.objectContaining({ code: 'unknown-type', severity: 'warning', message: expect.stringContaining('Did you mean "Product"?') })])
+    const old = validateBlock(JSON.stringify({ ...ctx, '@type': 'LocalBusiness', name: 'X', branchOf: { '@type': 'Organization', name: 'Y' } }), 0)
+    expect(old.findings.filter((f) => f.code === 'superseded-term').map((f) => f.message)).toEqual([expect.stringContaining('"parentOrganization"')])
+  })
+  it('leaves action annotations and other vocabularies alone', () => {
+    const site = validateBlock(JSON.stringify({ ...ctx, '@type': 'WebSite', name: 'X', url: 'https://a.test/', potentialAction: { '@type': 'SearchAction', target: 'https://a.test/?s={q}', 'query-input': 'required name=q' } }), 0)
+    expect(site.findings).toEqual([])
+    const mapped = validateBlock(JSON.stringify({ '@context': ['https://schema.org', { ex: 'https://example.org/' }], '@type': 'Product', name: 'x', flavour: 'y', offers: { '@type': 'Offer', price: '1', priceCurrency: 'GBP' } }), 0)
+    expect(codes(mapped).filter((c) => c === 'unknown-property')).toEqual([])
+    const other = validateBlock(JSON.stringify({ '@context': 'https://example.org/vocab', '@type': 'Widget', flavour: 'y' }), 0)
+    expect(codes(other).filter((c) => c.startsWith('unknown'))).toEqual([])
   })
   it('checks FAQ and breadcrumb shapes', () => {
     const faq = validateBlock(JSON.stringify({ ...ctx, '@type': 'FAQPage', mainEntity: [{ '@type': 'Question', name: 'Q?', acceptedAnswer: { '@type': 'Answer', text: 'A' } }, { '@type': 'Thing', name: 'nope' }] }), 0)

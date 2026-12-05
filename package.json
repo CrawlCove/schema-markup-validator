@@ -1,7 +1,7 @@
 {
   "name": "crawlcove-schema-validator",
-  "version": "1.0.3",
-  "description": "Schema.org / JSON-LD validator CLI: extract every JSON-LD block from a page, parse it, and check the properties Google's rich results require for Article, Product, FAQPage, BreadcrumbList, LocalBusiness, Event, Recipe, JobPosting and more.",
+  "version": "1.1.0",
+  "description": "Schema.org / JSON-LD validator CLI: extract every JSON-LD block from a page, parse it, check every type and property name against the schema.org vocabulary, and check the properties Google's rich results require for Article, Product, FAQPage, BreadcrumbList, LocalBusiness, Event, Recipe, JobPosting and more.",
   "type": "module",
   "bin": {
     "schema-validator": "dist/cli.js"
