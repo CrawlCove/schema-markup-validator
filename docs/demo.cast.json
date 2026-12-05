@@ -36,14 +36,6 @@
     },
     {
      "t": 155,
-     "text": "  ! missing-recommended (block 2): (top level): Product has no \"aggregateRating\" (recommended by Google; more properties, more rich-result features)."
-    },
-    {
-     "t": 155,
-     "text": "  ! missing-recommended (block 2): (top level): Product has no \"review\" (recommended by Google; more properties, more rich-result features)."
-    },
-    {
-     "t": 155,
      "text": "  ! missing-recommended (block 2): (top level): Product has no \"brand\" (recommended by Google; more properties, more rich-result features)."
     },
     {
@@ -56,9 +48,10 @@
     },
     {
      "t": 155,
-     "text": "2 error(s), 4 warning(s)."
+     "text": "2 error(s), 2 warning(s)."
     }
    ]
   }
- ]
+ ],
+ "edited": "2026-12-05: two missing-recommended lines (aggregateRating, review) removed for v1.1.1, which no longer prints them; checked against a live run."
 }
