@@ -28,10 +28,15 @@ const MAX_BODY_BYTES = 3_000_000;
  * type. "Required" here means Google will not show the rich result without
  * it; schema.org itself requires nothing. Subtypes inherit via PARENT below.
  * `a|b` means either property satisfies the requirement.
+ *
+ * aggregateRating and review are never RECOMMENDED: ratings can only come
+ * from real customers, and a tool that nags for them pushes people towards
+ * inventing some. They appear only where Google makes one REQUIRED, with a
+ * message that says so.
  */
 export const RULES = {
     Article: { required: ['headline'], recommended: ['image', 'author', 'datePublished', 'dateModified'] },
-    Product: { required: ['name'], recommended: ['image', 'description', 'offers', 'aggregateRating', 'review', 'brand', 'sku'] },
+    Product: { required: ['name'], recommended: ['image', 'description', 'offers', 'brand', 'sku'] },
     Offer: { required: ['price', 'priceCurrency'], recommended: ['availability', 'url', 'priceValidUntil'] },
     AggregateOffer: { required: ['lowPrice', 'priceCurrency'], recommended: ['highPrice', 'offerCount'] },
     AggregateRating: { required: ['ratingValue'], recommended: ['ratingCount', 'reviewCount', 'bestRating'] },
@@ -59,7 +64,7 @@ export const RULES = {
     WebSite: { required: ['name', 'url'], recommended: [] },
     WebPage: { required: [], recommended: ['name', 'url'] },
     Event: { required: ['name', 'startDate', 'location'], recommended: ['endDate', 'image', 'description', 'offers', 'performer', 'organizer', 'eventStatus', 'eventAttendanceMode'] },
-    Recipe: { required: ['name', 'image'], recommended: ['author', 'datePublished', 'description', 'prepTime', 'cookTime', 'totalTime', 'recipeYield', 'recipeIngredient', 'recipeInstructions', 'nutrition', 'aggregateRating'] },
+    Recipe: { required: ['name', 'image'], recommended: ['author', 'datePublished', 'description', 'prepTime', 'cookTime', 'totalTime', 'recipeYield', 'recipeIngredient', 'recipeInstructions', 'nutrition'] },
     // jobLocation is required unless the job is fully remote (jobLocationType
     // TELECOMMUTE + applicantLocationRequirements): a shape check in validateNode.
     JobPosting: { required: ['title', 'description', 'datePosted', 'hiringOrganization'], recommended: ['validThrough', 'baseSalary', 'employmentType', 'identifier'] },
@@ -71,7 +76,7 @@ export const RULES = {
     ImageObject: { required: ['url|contentUrl'], recommended: ['license', 'creator', 'creditText'] },
     ItemList: { required: ['itemListElement'], recommended: [] },
     Book: { required: ['name', 'author'], recommended: ['isbn', 'image'] },
-    Movie: { required: ['name', 'image'], recommended: ['dateCreated', 'director', 'review', 'aggregateRating'] }
+    Movie: { required: ['name', 'image'], recommended: ['dateCreated', 'director'] }
 };
 /** Subtype → the type whose rules apply. Only the common cases are listed; an unlisted subtype is not checked. */
 export const PARENT = {

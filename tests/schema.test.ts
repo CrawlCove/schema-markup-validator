@@ -60,6 +60,12 @@ describe('validateBlock (pure)', () => {
     const old = validateBlock(JSON.stringify({ ...ctx, '@type': 'LocalBusiness', name: 'X', branchOf: { '@type': 'Organization', name: 'Y' } }), 0)
     expect(old.findings.filter((f) => f.code === 'superseded-term').map((f) => f.message)).toEqual([expect.stringContaining('"parentOrganization"')])
   })
+  it('never recommends ratings or reviews, which only real customers can supply', () => {
+    for (const node of [{ '@type': 'Product', name: 'Mug', offers: { '@type': 'Offer', price: '9', priceCurrency: 'GBP' } }, { '@type': 'Movie', name: 'Film', image: 'https://a.test/f.jpg' }, { '@type': 'Recipe', name: 'Pie', image: 'https://a.test/p.jpg' }]) {
+      const r = validateBlock(JSON.stringify({ ...ctx, ...node }), 0)
+      expect(r.findings.filter((f) => /aggregateRating|"review"/.test(f.message))).toEqual([])
+    }
+  })
   it('leaves action annotations and other vocabularies alone', () => {
     const site = validateBlock(JSON.stringify({ ...ctx, '@type': 'WebSite', name: 'X', url: 'https://a.test/', potentialAction: { '@type': 'SearchAction', target: 'https://a.test/?s={q}', 'query-input': 'required name=q' } }), 0)
     expect(site.findings).toEqual([])

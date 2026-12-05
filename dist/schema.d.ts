@@ -59,6 +59,11 @@ interface TypeRule {
  * type. "Required" here means Google will not show the rich result without
  * it; schema.org itself requires nothing. Subtypes inherit via PARENT below.
  * `a|b` means either property satisfies the requirement.
+ *
+ * aggregateRating and review are never RECOMMENDED: ratings can only come
+ * from real customers, and a tool that nags for them pushes people towards
+ * inventing some. They appear only where Google makes one REQUIRED, with a
+ * message that says so.
  */
 export declare const RULES: Record<string, TypeRule>;
 /** Subtype → the type whose rules apply. Only the common cases are listed; an unlisted subtype is not checked. */

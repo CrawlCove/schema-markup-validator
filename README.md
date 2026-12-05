@@ -24,12 +24,10 @@ https://crawlcove.github.io/seo-test-site/products/ember.html
 
   ✗ invalid-json (block 1): Block 1 is not valid JSON: Expected double-quoted property name in JSON at position 194 (line 6 column 1).
   ✗ missing-required (block 2): (top level): Product is missing "name", which Google requires before it shows a rich result.
-  ! missing-recommended (block 2): (top level): Product has no "aggregateRating" (recommended by Google; more properties, more rich-result features).
-  ! missing-recommended (block 2): (top level): Product has no "review" (recommended by Google; more properties, more rich-result features).
   ! missing-recommended (block 2): (top level): Product has no "brand" (recommended by Google; more properties, more rich-result features).
   ! missing-recommended (block 2): (top level): Product has no "sku" (recommended by Google; more properties, more rich-result features).
 
-2 error(s), 4 warning(s).
+2 error(s), 2 warning(s).
 ```
 
 ## Install
@@ -39,7 +37,7 @@ https://crawlcove.github.io/seo-test-site/products/ember.html
 npx github:CrawlCove/schema-markup-validator https://www.example.com/product/widget
 
 # global command, from the release tarball:
-npm install -g https://github.com/CrawlCove/schema-markup-validator/archive/refs/tags/v1.1.0.tar.gz
+npm install -g https://github.com/CrawlCove/schema-markup-validator/archive/refs/tags/v1.1.1.tar.gz
 schema-validator --version
 ```
 

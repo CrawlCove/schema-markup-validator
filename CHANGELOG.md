@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.1 — 2026-12-05
+
+- `aggregateRating` and `review` are no longer listed as recommended on
+  Product, Recipe or Movie. Ratings can only come from real customers, and a
+  warning that asks for one pushes people towards inventing it. They still
+  appear where Google makes one of them required (SoftwareApplication), with
+  the existing note to use genuine reviews only. Matches the web tool.
+
 ## 1.1.0 — 2026-12-05
 
 - Every type and property name is now checked against the schema.org
