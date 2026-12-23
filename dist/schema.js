@@ -35,8 +35,12 @@ const MAX_BODY_BYTES = 3_000_000;
  * message that says so.
  */
 export const RULES = {
-    Article: { required: ['headline'], recommended: ['image', 'author', 'datePublished', 'dateModified'] },
+    // Google lists no required properties for Article or Organization.
+    Article: { required: [], recommended: ['headline', 'image', 'author', 'datePublished', 'dateModified'] },
     Product: { required: ['name'], recommended: ['image', 'description', 'offers', 'brand', 'sku'] },
+    // A group of variants needs only a name: each variant carries its own offers.
+    ProductGroup: { required: ['name'], recommended: ['hasVariant', 'productGroupID', 'variesBy'] },
+    Clip: { required: ['name', 'startOffset', 'url'], recommended: [] },
     Offer: { required: ['price', 'priceCurrency'], recommended: ['availability', 'url', 'priceValidUntil'] },
     AggregateOffer: { required: ['lowPrice', 'priceCurrency'], recommended: ['highPrice', 'offerCount'] },
     AggregateRating: { required: ['ratingValue', 'ratingCount|reviewCount'], recommended: ['bestRating'] },
@@ -49,7 +53,7 @@ export const RULES = {
     Answer: { required: ['text'], recommended: [] },
     HowTo: { required: ['name', 'step'], recommended: ['image', 'totalTime', 'estimatedCost', 'supply', 'tool'] },
     HowToStep: { required: ['text'], recommended: ['name', 'image', 'url'] },
-    Organization: { required: ['name'], recommended: ['url', 'logo', 'sameAs', 'contactPoint'] },
+    Organization: { required: [], recommended: ['name', 'url', 'logo', 'sameAs', 'contactPoint'] },
     LocalBusiness: { required: ['name', 'address'], recommended: ['telephone', 'openingHoursSpecification', 'geo', 'url', 'image', 'priceRange'] },
     // Google marks no PostalAddress sub-property required for LocalBusiness or
     // Event ("include as many properties as possible"); JobPosting is the one
@@ -86,9 +90,8 @@ export const PARENT = {
     MusicEvent: 'Event', SportsEvent: 'Event', BusinessEvent: 'Event', EducationEvent: 'Event', Festival: 'Event', TheaterEvent: 'Event', ExhibitionEvent: 'Event', SocialEvent: 'Event', ComedyEvent: 'Event', DanceEvent: 'Event', ScreeningEvent: 'Event', SaleEvent: 'Event', LiteraryEvent: 'Event', ChildrensEvent: 'Event', FoodEvent: 'Event', PublicationEvent: 'Event',
     MobileApplication: 'SoftwareApplication', WebApplication: 'SoftwareApplication', VideoGame: 'SoftwareApplication',
     AboutPage: 'WebPage', ContactPage: 'WebPage', CollectionPage: 'WebPage', ProfilePage: 'WebPage', SearchResultsPage: 'WebPage', ItemPage: 'WebPage', CheckoutPage: 'WebPage', QAPage: 'WebPage', MedicalWebPage: 'WebPage',
-    IndividualProduct: 'Product', ProductModel: 'Product', ProductGroup: 'Product', Vehicle: 'Product', Car: 'Product',
+    IndividualProduct: 'Product', ProductModel: 'Product', Vehicle: 'Product', Car: 'Product',
     HowToSection: 'HowToStep', HowToDirection: 'HowToStep',
-    Clip: 'VideoObject',
     Service: 'Organization'
 };
 /** Every type this tool knows by name — used only to catch wrong casing, never to reject the unknown. */
@@ -313,14 +316,23 @@ function validateNode(node, block, path, into, depth = 0, ownerIn = null, under 
     // The rule type of the top-level node this one sits inside (JobPosting,
     // LocalBusiness, Event…): nested shapes such as PostalAddress are judged by
     // what Google asks of the entity they belong to, not in isolation.
-    const owner = depth === 0 ? (types.map((t) => ruleFor(t)?.via).find((v) => typeof v === 'string') ?? null) : ownerIn;
+    const owner = depth === 0 ? (types.map((t) => ruleFor(t)?.via).find((v) => typeof v === 'string') ?? types[0] ?? null) : ownerIn;
+    // Google's own form for a product variant that has its own page: just its URL.
+    const keys = Object.keys(node).filter((k) => !k.startsWith('@'));
+    if (keys.includes('url') && keys.every((k) => k === 'url' || k === 'isVariantOf') && (under === 'hasVariant' || keys.includes('isVariantOf')))
+        return;
+    // A property from another vocabulary ("csvw:tableSchema") is not schema.org's to judge.
+    if (under !== null && /^(?!schema:)[a-z][\w-]*:/i.test(under))
+        return;
     // A bare reference {"@id": "..."} is a pointer, not a node — nothing to validate.
     if (types.length === 0) {
         if (!(Object.keys(node).length === 1 && '@id' in node)) {
-            into.push({ code: 'missing-type', severity: 'error', block, message: `${label}: node has no @type, so search engines cannot tell what it describes.` });
+            into.push({ code: 'missing-type', severity: depth === 0 ? 'error' : 'warning', block, message: `${label}: node has no @type, so search engines cannot tell what it describes.` });
         }
     }
     for (const t of types) {
+        if (/^(?!schema:|https?:)[a-z][\w-]*:[A-Za-z]/i.test(t))
+            continue; // "csvw:Table": a type from another vocabulary
         if (!/^[A-Za-z][A-Za-z0-9]*$/.test(t)) {
             into.push({ code: 'malformed-type', severity: 'error', block, type: t, message: `${label}: @type "${t}" is not a bare schema.org type name (no URL, spaces or punctuation).` });
             continue;
@@ -343,7 +355,15 @@ function validateNode(node, block, path, into, depth = 0, ownerIn = null, under 
         const r = ruleFor(t);
         if (r === null)
             continue;
-        for (const p of nameOnly ? r.rule.required.filter((x) => x === 'name') : r.rule.required) {
+        let required = nameOnly ? r.rule.required.filter((x) => x === 'name') : r.rule.required;
+        // Places where Google's own examples leave out what the type needs elsewhere.
+        if (owner === 'ItemList' && (under === 'item' || under === 'itemListElement') && ['Event', 'LocalBusiness', 'Product'].includes(r.via))
+            required = ['name']; // a list page: the details live on the page it links to
+        else if (owner === 'Quiz' && r.via === 'Question')
+            required = ['acceptedAnswer']; // a flashcard, not an FAQ
+        else if (r.via === 'Review' && (hasValue(node, 'positiveNotes') || hasValue(node, 'negativeNotes')))
+            required = required.filter((x) => x !== 'reviewRating'); // pros and cons need no score
+        for (const p of required) {
             const alts = p.split('|');
             if (!alts.some((a) => hasValue(node, a))) {
                 // Ratings and reviews can only come from real users: an invented

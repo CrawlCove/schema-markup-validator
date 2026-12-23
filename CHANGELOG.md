@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.3.0 (2026-12-23)
+
+Checked against the JSON-LD examples in Google's structured data documentation.
+Markup that Google publishes as correct is no longer an error:
+
+- `ProductGroup` needs only a name, and a variant may be just its URL.
+- A `Question` in a `Quiz` needs an accepted answer, not a name.
+- Places, events and products inside an `ItemList` need only a name.
+- A review with `positiveNotes` or `negativeNotes` needs no score.
+- A `Clip` is judged by the Clip rules (`name`, `startOffset`, `url`), not as a
+  whole video.
+- `headline` on an Article and `name` on an Organization are recommended, not
+  required.
+- Types and properties from another vocabulary (`csvw:Table`) are left alone.
+- A nested object with no `@type` is a warning. At the top level it is still an
+  error.
+
 ## 1.2.1 — 2026-12-23
 
 - JSON-LD on ASP.NET pages is found. ASP.NET writes the script type as

@@ -192,3 +192,24 @@ describe('over HTTP', () => {
     expect(codes(await checkUrl('http://127.0.0.1:9/', { ...opts, timeoutMs: 500 }))).toEqual(['fetch-error'])
   })
 })
+
+describe('markup Google publishes as correct', () => {
+  const errors = (node: Record<string, unknown>) =>
+    validateHtml(`<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', ...node })}</script>`).findings.filter((f) => f.severity === 'error').map((f) => f.message)
+  const offers = { '@type': 'Offer', price: '40', priceCurrency: 'GBP' }
+
+  it('raises no error', () => {
+    expect(errors({ '@type': 'ProductGroup', name: 'Coat', hasVariant: [{ '@type': 'Product', name: 'Green coat', offers }, { url: 'https://a.test/blue' }] })).toEqual([])
+    expect(errors({ '@type': 'Quiz', hasPart: { '@type': 'Question', text: 'Q', acceptedAnswer: { '@type': 'Answer', text: 'A' } } })).toEqual([])
+    expect(errors({ '@type': 'ItemList', itemListElement: [{ '@type': 'ListItem', position: 1, item: { '@type': 'Restaurant', name: 'Trattoria', url: 'https://a.test/t' } }] })).toEqual([])
+    expect(errors({ '@type': 'Product', name: 'Grater', offers, review: { '@type': 'Review', author: { '@type': 'Person', name: 'Ada' }, positiveNotes: { '@type': 'ItemList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Sharp' }] } } })).toEqual([])
+    expect(errors({ '@type': 'Dataset', name: 'D', description: 'D', mainEntity: { '@type': 'csvw:Table', 'csvw:tableSchema': { 'csvw:columns': [] } } })).toEqual([])
+  })
+
+  it('still holds the same types to the full rules on their own', () => {
+    expect(errors({ '@type': 'ProductGroup' })).toHaveLength(1)
+    expect(errors({ '@type': 'Restaurant', name: 'Trattoria' })).toHaveLength(1)
+    expect(errors({ '@type': 'Product', name: 'x', review: { '@type': 'Review', author: { '@type': 'Person', name: 'Ada' } } })).toHaveLength(1)
+    expect(errors({ '@type': 'schema.org/Product', name: 'x' })).toHaveLength(1)
+  })
+})

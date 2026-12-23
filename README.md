@@ -86,7 +86,7 @@ Recommended-property warnings are raised only for top-level nodes, the entities 
 | `invalid-json` | error | The block does not parse, so search engines ignore all of it. The message is the parser's own reason. The usual cause is a raw line break inside a string, which is invisible in the source. | Fix the character the message points at; escape newlines as `\n`. |
 | `missing-context` | error | Without `"@context": "https://schema.org"` the vocabulary is undefined. | Add it at the top level. |
 | `wrong-context` | warning | The context is not schema.org. | Use `https://schema.org`. |
-| `missing-type` | error | A node with no `@type` describes nothing. | Add the `@type`. |
+| `missing-type` | error, or warning on a nested object | A node with no `@type` describes nothing. | Add the `@type`. |
 | `type-case` | error | `product`, `FAQpage`, `Localbusiness`: types are case-sensitive and a wrong case is a different, non-existent type. | Use the exact schema.org spelling the message suggests. |
 | `unknown-type` | warning | The `@type` is not in the schema.org vocabulary (release 30.1), so nothing that reads schema.org knows what the node is. | Use the closest real type the message suggests (`Prodcut` → `Product`). |
 | `unknown-property` | warning | A property schema.org does not define (`auther`, `availabilty`), or `id`/`type` written without the `@`. | Use the name the message suggests. |
