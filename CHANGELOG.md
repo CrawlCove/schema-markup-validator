@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0 — 2026-12-23
+
+- `AggregateRating` now needs `ratingCount` or `reviewCount`, as Google's
+  review snippet documentation says. A missing count was only a warning.
+- New error `rating-no-reviews`: a count of 0, which shop templates print on
+  products nobody has reviewed.
+- New error `rating-out-of-range`: a `ratingValue` outside `worstRating` to
+  `bestRating`. Google assumes 1 to 5 where either is missing.
+- These are errors, so a pipeline using the default `--fail-on error` can start
+  failing on markup that Google would not show stars for.
+  Same checks as crawlcove.com/tools/schema-markup-validator.
+
 ## 1.1.1 — 2026-12-05
 
 - `aggregateRating` and `review` are no longer listed as recommended on

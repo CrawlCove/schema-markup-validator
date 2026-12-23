@@ -39,7 +39,7 @@ export const RULES = {
     Product: { required: ['name'], recommended: ['image', 'description', 'offers', 'brand', 'sku'] },
     Offer: { required: ['price', 'priceCurrency'], recommended: ['availability', 'url', 'priceValidUntil'] },
     AggregateOffer: { required: ['lowPrice', 'priceCurrency'], recommended: ['highPrice', 'offerCount'] },
-    AggregateRating: { required: ['ratingValue'], recommended: ['ratingCount', 'reviewCount', 'bestRating'] },
+    AggregateRating: { required: ['ratingValue', 'ratingCount|reviewCount'], recommended: ['bestRating'] },
     Review: { required: ['author', 'reviewRating'], recommended: ['itemReviewed', 'datePublished', 'reviewBody'] },
     Rating: { required: ['ratingValue'], recommended: ['bestRating', 'worstRating'] },
     BreadcrumbList: { required: ['itemListElement'], recommended: [] },
@@ -273,6 +273,33 @@ function definesTerms(parsed) {
     return false;
 }
 /** Validate one node and, recursively, the nodes nested in its properties. Pure. */
+function numberOf(value) {
+    if (typeof value === 'number')
+        return Number.isFinite(value) ? value : null;
+    return typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value.trim()) ? Number(value.trim()) : null;
+}
+/**
+ * A rating Google cannot show: no reviews behind it (shop templates print
+ * ratingValue 0 and reviewCount 0 on unreviewed products), or a value outside
+ * its scale. Google assumes 1 to 5 where worstRating or bestRating is missing.
+ */
+function ratingChecks(node, types, label, block, into) {
+    const type = types.includes('AggregateRating') ? 'AggregateRating' : 'Rating';
+    if (type === 'AggregateRating') {
+        const zero = ['ratingCount', 'reviewCount'].find((key) => numberOf(node[key]) === 0);
+        if (zero) {
+            into.push({ code: 'rating-no-reviews', severity: 'error', block, type, message: `${label}: ${zero} is 0, so there is no average rating for Google to show. Leave aggregateRating out until there is at least one genuine review.` });
+            return;
+        }
+    }
+    const value = numberOf(node.ratingValue);
+    if (value === null)
+        return;
+    const worst = numberOf(node.worstRating) ?? 1;
+    const best = numberOf(node.bestRating) ?? 5;
+    if (value < worst || value > best)
+        into.push({ code: 'rating-out-of-range', severity: 'error', block, type, message: `${label}: ratingValue ${value} is outside its ${worst} to ${best} scale (Google assumes 1 to 5 where worstRating or bestRating is missing).` });
+}
 function validateNode(node, block, path, into, depth = 0, ownerIn = null, under = null, vocab = true) {
     if (depth > 8)
         return;
@@ -366,6 +393,8 @@ function validateNode(node, block, path, into, depth = 0, ownerIn = null, under 
     }
     if (vocab)
         vocabularyChecks(node, types, path, block, into);
+    if (types.includes('AggregateRating') || types.includes('Rating'))
+        ratingChecks(node, types, label, block, into);
     // Shape checks that need the parent: an FAQ with no Question children, a breadcrumb with no positions.
     if (types.includes('JobPosting')) {
         // Google: "The jobLocation property isn't required if applicantLocationRequirements

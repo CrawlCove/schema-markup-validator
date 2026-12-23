@@ -37,7 +37,7 @@ https://crawlcove.github.io/seo-test-site/products/ember.html
 npx github:CrawlCove/schema-markup-validator https://www.example.com/product/widget
 
 # global command, from the release tarball:
-npm install -g https://github.com/CrawlCove/schema-markup-validator/archive/refs/tags/v1.1.1.tar.gz
+npm install -g https://github.com/CrawlCove/schema-markup-validator/archive/refs/tags/v1.2.0.tar.gz
 schema-validator --version
 ```
 
@@ -98,6 +98,8 @@ Recommended-property warnings are raised only for top-level nodes, the entities 
 | `missing-recommended` | warning | A property Google lists as recommended; without it the rich result has fewer features or may not be eligible for some placements. | Add it when you have the data. |
 | `wrong-nested-type` | error | An FAQPage's `mainEntity` items must be `Question`s with an `acceptedAnswer`. | Fix the nested type. |
 | `breadcrumb-positions` | error | ListItem positions must run 1, 2, 3 with no gaps. | Renumber. |
+| `rating-no-reviews` | error | `reviewCount` or `ratingCount` is 0, so there is no average for Google to show. | Leave `aggregateRating` out until there is a genuine review. |
+| `rating-out-of-range` | error | `ratingValue` must sit between `worstRating` and `bestRating` (Google assumes 1 to 5). | Set the scale, or fix the value. |
 | `thin-address` | warning | A `PostalAddress` outside a `JobPosting` with neither `streetAddress` nor `addressLocality`. Google marks no address sub-property required for LocalBusiness or Event, but asks for as full an address as possible. Inside a `JobPosting`, a missing `addressCountry` is a `missing-required` error instead. | Fill in the address. |
 | `invalid-date` | error | Dates must be ISO 8601 (`2026-09-29` or `2026-09-29T14:30:00+01:00`). `29/09/2026` is ignored. | Reformat. |
 | `invalid-duration` | error | Durations must be ISO 8601 (`PT30M`, `PT1H15M`), not "45 minutes". | Reformat. |

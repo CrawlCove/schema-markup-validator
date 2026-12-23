@@ -122,6 +122,17 @@ describe('validateBlock (pure)', () => {
     const city = validateBlock(JSON.stringify({ ...ctx, '@type': 'Festival', name: 'Fest', startDate: '2026-07-01', location: { '@type': 'Place', name: 'The Downs', address: { '@type': 'PostalAddress', addressLocality: 'Bristol', addressCountry: 'GB' } }, endDate: '2026-07-02', image: 'https://a.test/i.jpg', description: 'd', offers: { '@type': 'Offer', price: '0', priceCurrency: 'GBP' }, performer: { '@type': 'Person', name: 'A' }, organizer: { '@type': 'Organization', name: 'O' }, eventStatus: 'https://schema.org/EventScheduled', eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode' }), 0)
     expect(city.findings).toEqual([])
   })
+  it('AggregateRating: needs a count, and a count of 0 or a value off the scale is one error', () => {
+    const rated = (rating: Record<string, unknown>) =>
+      validateBlock(JSON.stringify({ ...ctx, '@type': 'Product', name: 'X', aggregateRating: { '@type': 'AggregateRating', ...rating } }), 0).findings.filter((f) => f.severity === 'error').map((f) => f.code)
+    expect(rated({ ratingValue: 4.4, reviewCount: 89 })).toEqual([])
+    expect(rated({ ratingValue: '4.4', ratingCount: '89' })).toEqual([])
+    expect(rated({ ratingValue: 4.4 })).toEqual(['missing-required'])
+    expect(rated({ ratingValue: '0.0', reviewCount: '0' })).toEqual(['rating-no-reviews'])
+    expect(rated({ ratingValue: 88, ratingCount: 20 })).toEqual(['rating-out-of-range'])
+    expect(rated({ ratingValue: 88, bestRating: 100, ratingCount: 20 })).toEqual([])
+    expect(rated({ ratingValue: 0.5, ratingCount: 3 })).toEqual(['rating-out-of-range'])
+  })
   it('Review: itemReviewed needs only a name, whatever its type', () => {
     const review = (item: Record<string, unknown>) => validateBlock(JSON.stringify({ ...ctx, '@type': 'Review', itemReviewed: item, author: { '@type': 'Person', name: 'A' }, reviewBody: 'Good', datePublished: '2026-10-01', reviewRating: { '@type': 'Rating', ratingValue: '5', bestRating: '5' } }), 0)
     expect(review({ '@type': 'LocalBusiness', name: 'Shop' }).findings).toEqual([])
