@@ -37,7 +37,7 @@ https://crawlcove.github.io/seo-test-site/products/ember.html
 npx github:CrawlCove/schema-markup-validator https://www.example.com/product/widget
 
 # global command, from the release tarball:
-npm install -g https://github.com/CrawlCove/schema-markup-validator/archive/refs/tags/v1.2.0.tar.gz
+npm install -g https://github.com/CrawlCove/schema-markup-validator/archive/refs/tags/v1.2.1.tar.gz
 schema-validator --version
 ```
 

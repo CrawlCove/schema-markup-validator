@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1 — 2026-12-23
+
+- JSON-LD on ASP.NET pages is found. ASP.NET writes the script type as
+  `application/ld&#x2B;json`, and such a page was reported as having no JSON-LD.
+
 ## 1.2.0 — 2026-12-23
 
 - `AggregateRating` now needs `ratingCount` or `reviewCount`, as Google's

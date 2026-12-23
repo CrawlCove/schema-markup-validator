@@ -190,7 +190,8 @@ export function extractJsonLdBlocks(html: string): string[] {
   while ((m = re.exec(html)) !== null) {
     const attrs = m[1]
     const type = /\btype\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i.exec(attrs)
-    const t = (type?.[1] ?? type?.[2] ?? type?.[3] ?? '').trim().toLowerCase()
+    // ASP.NET writes the plus sign as an entity: application/ld&#x2B;json.
+    const t = (type?.[1] ?? type?.[2] ?? type?.[3] ?? '').replace(/&#x2b;|&#43;|&plus;/gi, '+').trim().toLowerCase()
     if (t !== 'application/ld+json') continue
     out.push(m[2].trim())
   }

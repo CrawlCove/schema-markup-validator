@@ -11,6 +11,13 @@ describe('extraction (pure)', () => {
     const html = `<script>var x=1</script><SCRIPT id="a" TYPE='application/ld+json'>{"a":1}</SCRIPT><script type="application/ld+json" data-x>{"b":2}</script ><script type="text/javascript">{}</script>`
     expect(extractJsonLdBlocks(html)).toEqual(['{"a":1}', '{"b":2}'])
   })
+
+  it('reads the type ASP.NET writes with an encoded plus sign', () => {
+    for (const plus of ['&#x2B;', '&#43;', '&plus;']) {
+      expect(extractJsonLdBlocks(`<script type="application/ld${plus}json">{"a":1}</script>`)).toEqual(['{"a":1}'])
+    }
+    expect(extractJsonLdBlocks('<script type="application/json">{"a":1}</script>')).toEqual([])
+  })
   it('reads microdata itemtypes', () => {
     expect(extractMicrodataTypes('<div itemscope itemtype="https://schema.org/Product"><span itemprop="name">x</span></div><p itemscope itemtype="http://schema.org/Offer">')).toEqual(['Product', 'Offer'])
   })
