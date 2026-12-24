@@ -517,6 +517,29 @@ function ensureScheme(input) {
     const s = input.trim();
     return /^https?:\/\//i.test(s) ? s : `https://${s}`;
 }
+const MAX_REDIRECTS = 20;
+/**
+ * Follow redirects here, not inside fetch, so each hop's body can be let go of
+ * first. An unread body makes undici throw outside any promise when the host
+ * then hangs up, and fetch's own `redirect: 'follow'` leaves them unread.
+ */
+async function follow(url, opts) {
+    const signal = AbortSignal.timeout(opts.timeoutMs);
+    let current = url;
+    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+        const res = await opts.fetch(current, {
+            redirect: 'manual',
+            headers: { 'user-agent': opts.userAgent, accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8' },
+            signal
+        });
+        const location = res.headers.get('location');
+        if (res.status < 300 || res.status >= 400 || location === null)
+            return { res, finalUrl: current };
+        await res.body?.cancel().catch(() => { });
+        current = new URL(location, current).toString();
+    }
+    throw new Error('too many redirects');
+}
 /** Fetch a page (following redirects) and validate its structured data. */
 export async function checkUrl(input, options = {}) {
     const opts = { ...DEFAULT_OPTIONS, ...options };
@@ -524,11 +547,8 @@ export async function checkUrl(input, options = {}) {
     const base = { url, finalUrl: url, status: null, blocks: [], microdataTypes: [], findings: [] };
     let res;
     try {
-        res = await opts.fetch(url, {
-            redirect: 'follow',
-            headers: { 'user-agent': opts.userAgent, accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8' },
-            signal: AbortSignal.timeout(opts.timeoutMs)
-        });
+        ;
+        ({ res, finalUrl: base.finalUrl } = await follow(url, opts));
     }
     catch (e) {
         base.fetchError = e instanceof Error ? e.message : String(e);
@@ -536,8 +556,9 @@ export async function checkUrl(input, options = {}) {
         return base;
     }
     base.status = res.status;
-    base.finalUrl = res.url || url;
     if (res.status >= 400) {
+        // Never leave a body unread: undici throws outside any promise when the host then hangs up.
+        await res.body?.cancel().catch(() => { });
         base.fetchError = `HTTP ${res.status}`;
         base.findings.push({ code: 'fetch-error', severity: 'error', message: `Could not read the page: HTTP ${res.status}.` });
         return base;
