@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1 (2026-12-24)
+
+- No longer stops with `ERR_ASSERTION` when a host answers with a large redirect,
+  404 or 500 page and then closes the connection.
+
 ## 1.3.0 (2026-12-23)
 
 Checked against the JSON-LD examples in Google's structured data documentation.

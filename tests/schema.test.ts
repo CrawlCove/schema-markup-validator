@@ -1,3 +1,4 @@
+import { closingHost, settle } from './closingHost.js'
 import { afterEach, describe, expect, it } from 'vitest'
 import { checkText, checkUrl, DEFAULT_OPTIONS, extractJsonLdBlocks, extractMicrodataTypes, nodesOf, validateBlock, validateHtml } from '../src/schema.js'
 import { FixtureServer } from './fixtureServer.js'
@@ -211,5 +212,23 @@ describe('markup Google publishes as correct', () => {
     expect(errors({ '@type': 'Restaurant', name: 'Trattoria' })).toHaveLength(1)
     expect(errors({ '@type': 'Product', name: 'x', review: { '@type': 'Review', author: { '@type': 'Person', name: 'Ada' } } })).toHaveLength(1)
     expect(errors({ '@type': 'schema.org/Product', name: 'x' })).toHaveLength(1)
+  })
+})
+
+describe('a host that closes the connection after a large response', () => {
+  it('reports the 404, and follows the redirect', async () => {
+    const host = await closingHost()
+    try {
+      for (let i = 0; i < 5; i++) {
+        const gone = await checkUrl(host.base + '/gone')
+        expect(gone.fetchError).toBe('HTTP 404')
+        const moved = await checkUrl(host.base + '/r')
+        expect(moved.finalUrl).toBe(host.base + '/page')
+        expect(moved.status).toBe(200)
+      }
+      await settle()
+    } finally {
+      host.stop()
+    }
   })
 })
