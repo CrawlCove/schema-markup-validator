@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.5 (2026-12-25)
+
+- `localhost:3000` and private addresses without a scheme are tried over http.
+  They were tried over https, which a development server rarely has.
+- An address in quotes or <angle brackets>, or with a slip in `https://`, is read.
+
 ## 1.3.4 (2026-12-25)
 
 - An author written as a name and an `@id`, with the full `Person` elsewhere on the
