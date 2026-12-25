@@ -379,7 +379,7 @@ function ratingChecks(node: Record<string, unknown>, types: string[], label: str
   if (value < worst || value > best) into.push({ code: 'rating-out-of-range', severity: 'error', block, type, message: `${label}: ratingValue ${value} is outside its ${worst} to ${best} scale (Google assumes 1 to 5 where worstRating or bestRating is missing).` })
 }
 
-function validateNode(node: Record<string, unknown>, block: number, path: string, into: Finding[], depth = 0, ownerIn: string | null = null, under: string | null = null, vocab = true): void {
+function validateNode(node: Record<string, unknown>, block: number, path: string, into: Finding[], depth = 0, ownerIn: string | null = null, under: string | null = null, vocab = true, described: ReadonlySet<string> = new Set()): void {
   if (depth > 8) return
   const types = typesOf(node)
   const label = path || '(top level)'
@@ -396,8 +396,11 @@ function validateNode(node: Record<string, unknown>, block: number, path: string
   if (keys.includes('url') && keys.every((k) => k === 'url' || k === 'isVariantOf') && (under === 'hasVariant' || keys.includes('isVariantOf'))) return
   // A property from another vocabulary ("csvw:tableSchema") is not schema.org's to judge.
   if (under !== null && /^(?!schema:)[a-z][\w-]*:/i.test(under)) return
+  // {"@id": "#ann", "name": "Ann"}, as Yoast and Rank Math write an author: JSON-LD joins it to
+  // the node with that @id, so its type and required properties are judged there, not here.
+  const pointer = depth > 0 && typeof node['@id'] === 'string' && described.has(node['@id'])
   // A bare reference {"@id": "..."} is a pointer, not a node — nothing to validate.
-  if (types.length === 0) {
+  if (types.length === 0 && !pointer) {
     // A breadcrumb's item given as an @id with a name, as in schema.org's own example, needs no type either.
     if (!('@id' in node && (Object.keys(node).length === 1 || under === 'item'))) {
       into.push({ code: 'missing-type', severity: depth === 0 ? 'error' : 'warning', block, message: `${label}: node has no @type, so search engines cannot tell what it describes.` })
@@ -432,6 +435,7 @@ function validateNode(node: Record<string, unknown>, block: number, path: string
     else if (r.via === 'ListItem' && (under === 'nextItem' || under === 'previousItem')) required = []
     else if (r.via === 'WebSite' && under === 'isPartOf') required = [] // the site a page belongs to, only mentioned
     else if (r.via === 'LocalBusiness' && under !== null && MENTIONS.has(under)) required = required.filter((x) => x === 'name')
+    if (pointer) required = []
     for (const p of required) {
       const alts = p.split('|')
       if (!alts.some((a) => hasValue(node, a))) {
@@ -459,7 +463,7 @@ function validateNode(node: Record<string, unknown>, block: number, path: string
     const childPath = path ? `${path}.${key}` : key
     for (const v of asItems(value)) {
       if (isNode(v)) {
-        validateNode(v, block, childPath, into, depth + 1, owner, key, vocab)
+        validateNode(v, block, childPath, into, depth + 1, owner, key, vocab, described)
         continue
       }
       if (typeof v !== 'string') continue
@@ -515,7 +519,13 @@ function validateNode(node: Record<string, unknown>, block: number, path: string
 }
 
 /** Validate one raw JSON-LD block. Pure. */
-export function validateBlock(text: string, index: number): { report: BlockReport; findings: Finding[] } {
+/** The @ids of the nodes a block writes out with a type, for the pointers elsewhere on the page. */
+function describedIds(parsed: unknown): string[] {
+  return nodesOf(parsed).flatMap((n) => (typeof n['@id'] === 'string' && typesOf(n).length > 0 ? [n['@id']] : []))
+}
+
+/** Validate one JSON-LD block. `described` holds the @ids the page's other blocks describe. Pure. */
+export function validateBlock(text: string, index: number, described: ReadonlySet<string> = new Set()): { report: BlockReport; findings: Finding[] } {
   const findings: Finding[] = []
   let parsed: unknown
   try {
@@ -532,11 +542,12 @@ export function validateBlock(text: string, index: number): { report: BlockRepor
   // Names are only judged against schema.org when the block means schema.org.
   const vocab = !(context !== null && !/schema\.org/i.test(context)) && !definesTerms(parsed)
   const nodes = nodesOf(parsed)
+  const ids = new Set([...described, ...describedIds(parsed)])
   if (nodes.length === 0) findings.push({ code: 'empty-block', severity: 'warning', block: index, message: `Block ${index + 1} parses but contains no nodes.` })
   const types: string[] = []
   nodes.forEach((n) => {
     types.push(...typesOf(n))
-    validateNode(n, index, '', findings, 0, null, null, vocab)
+    validateNode(n, index, '', findings, 0, null, null, vocab, ids)
   })
   return { report: { index, parsed: true, context, types, nodes: nodes.length }, findings }
 }
@@ -547,8 +558,16 @@ export function validateHtml(html: string): { blocks: BlockReport[]; microdataTy
   const microdataTypes = extractMicrodataTypes(html)
   const blocks: BlockReport[] = []
   const findings: Finding[] = []
+  const described = new Set<string>()
+  for (const text of raw) {
+    try {
+      for (const id of describedIds(JSON.parse(text))) described.add(id)
+    } catch {
+      // validateBlock reports the block that does not parse
+    }
+  }
   raw.forEach((text, i) => {
-    const r = validateBlock(text, i)
+    const r = validateBlock(text, i, described)
     blocks.push(r.report)
     findings.push(...r.findings)
   })

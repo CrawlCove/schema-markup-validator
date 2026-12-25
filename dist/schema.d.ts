@@ -76,8 +76,8 @@ export declare function extractJsonLdBlocks(html: string): string[];
 export declare function extractMicrodataTypes(html: string): string[];
 /** Flatten a parsed block to its content nodes (through arrays and @graph). Pure. */
 export declare function nodesOf(parsed: unknown): Record<string, unknown>[];
-/** Validate one raw JSON-LD block. Pure. */
-export declare function validateBlock(text: string, index: number): {
+/** Validate one JSON-LD block. `described` holds the @ids the page's other blocks describe. Pure. */
+export declare function validateBlock(text: string, index: number, described?: ReadonlySet<string>): {
     report: BlockReport;
     findings: Finding[];
 };
