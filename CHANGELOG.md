@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.3.3 (2026-12-25)
+
+Checked against the JSON-LD on 731 UK business home pages. On those pages the
+missing-property errors fell from 826 to 111. No longer errors:
+
+- An offer with no price under `makesOffer` or in an `OfferCatalog`. Google asks
+  for a price on a product's offer, not on a list of services.
+- A `nextItem` or `previousItem` with no position.
+- A business named only as a `seller`, `publisher` or similar with no address, and
+  a `WebSite` named only under `isPartOf`.
+- An address that starts `//` is the new `protocol-relative-url` warning.
+
+New:
+
+- `numbered-list`: `{"1": {…}, "2": {…}}` where a list belongs. The items inside
+  are now read and checked.
+
 ## 1.3.2 (2026-12-25)
 
 Checked against the examples schema.org publishes. These are no longer reported:
