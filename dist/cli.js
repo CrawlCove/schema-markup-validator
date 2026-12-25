@@ -27,7 +27,17 @@ program
     }
     let report;
     if (opts.file) {
-        const text = opts.file === '-' ? readFileSync(0, 'utf8') : readFileSync(opts.file, 'utf8');
+        let text;
+        try {
+            const bytes = opts.file === '-' ? readFileSync(0) : readFileSync(opts.file);
+            // PowerShell's `>` writes UTF-16.
+            text = new TextDecoder(bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : 'utf-8').decode(bytes);
+        }
+        catch (err) {
+            console.error(`Could not read ${opts.file}: ${err.message}`);
+            process.exitCode = 2;
+            return;
+        }
         report = checkText(text, opts.file === '-' ? 'stdin' : opts.file);
     }
     else {
