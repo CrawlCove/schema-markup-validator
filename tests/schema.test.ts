@@ -295,3 +295,25 @@ describe('markup found on 731 UK business home pages (1.3.3)', () => {
     expect(errors({ '@type': 'Store', name: 'Acme' })).toContain('missing-required')
   })
 })
+
+describe('a node joined to another by @id', () => {
+  const author = { name: 'Ann', '@id': 'https://a.test/#ann' }
+  const post = { '@type': 'Article', headline: 'A post', author }
+  const person = { '@type': 'Person', '@id': 'https://a.test/#ann', name: 'Ann' }
+
+  it('needs no @type where the page describes that @id, in the same block or another', () => {
+    expect(codes(validateHtml(ld({ ...ctx, '@graph': [post, person] })))).not.toContain('missing-type')
+    expect(codes(validateHtml(ld({ ...ctx, ...post }) + ld({ ...ctx, ...person })))).not.toContain('missing-type')
+  })
+  it('still needs one where nothing on the page does', () => {
+    expect(codes(validateHtml(ld({ ...ctx, ...post })))).toContain('missing-type')
+    expect(codes(validateHtml(ld({ ...ctx, '@graph': [{ ...post, author: { name: 'Ann' } }, person] })))).toContain('missing-type')
+  })
+  it('leaves required properties to the node that is described', () => {
+    const shop = { '@type': 'Store', '@id': 'https://a.test/#shop', name: 'Acme', address: '1 High St' }
+    const page = { '@type': 'WebPage', name: 'About', mainEntity: { '@type': 'Store', '@id': 'https://a.test/#shop' } }
+    const errors = (r: ReturnType<typeof validateHtml>) => r.findings.filter((x) => x.severity === 'error')
+    expect(errors(validateHtml(ld({ ...ctx, '@graph': [page, shop] })))).toEqual([])
+    expect(errors(validateHtml(ld({ ...ctx, '@graph': [page] })))).not.toEqual([])
+  })
+})

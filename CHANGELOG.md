@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.4 (2026-12-25)
+
+- An author written as a name and an `@id`, with the full `Person` elsewhere on the
+  page, is no longer reported as having no `@type`. Yoast and Rank Math print every
+  post's author that way, and JSON-LD joins the two. On 124 inner pages of UK business
+  sites the false warning was on 17. An `@id` the page never describes is still reported.
+
 ## 1.3.3 (2026-12-25)
 
 Checked against the JSON-LD on 731 UK business home pages. On those pages the
