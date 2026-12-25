@@ -16,6 +16,7 @@
  * pipeline only fails on the provable mistakes: wrong casing of a known type,
  * a missing @context, a relative URL, a date that is not ISO 8601.
  */
+import { withScheme } from './address.js';
 import { domainsOf, isSchemaProperty, isSchemaType, properProperty, properType, propertiesOf, propertyNames, suggest, supersededBy, typeNames } from './vocabulary.js';
 export const DEFAULT_OPTIONS = {
     timeoutMs: 10_000,
@@ -587,10 +588,6 @@ export function validateHtml(html) {
     }
     return { blocks, microdataTypes, findings };
 }
-function ensureScheme(input) {
-    const s = input.trim();
-    return /^https?:\/\//i.test(s) ? s : `https://${s}`;
-}
 const MAX_REDIRECTS = 20;
 /**
  * Follow redirects here, not inside fetch, so each hop's body can be let go of
@@ -617,7 +614,7 @@ async function follow(url, opts) {
 /** Fetch a page (following redirects) and validate its structured data. */
 export async function checkUrl(input, options = {}) {
     const opts = { ...DEFAULT_OPTIONS, ...options };
-    const url = ensureScheme(input);
+    const url = withScheme(input);
     const base = { url, finalUrl: url, status: null, blocks: [], microdataTypes: [], findings: [] };
     let res;
     try {

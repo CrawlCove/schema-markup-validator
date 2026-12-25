@@ -17,6 +17,7 @@
  * a missing @context, a relative URL, a date that is not ISO 8601.
  */
 
+import { withScheme } from './address.js'
 import { domainsOf, isSchemaProperty, isSchemaType, properProperty, properType, propertiesOf, propertyNames, suggest, supersededBy, typeNames } from './vocabulary.js'
 
 export type Severity = 'error' | 'warning'
@@ -582,11 +583,6 @@ export function validateHtml(html: string): { blocks: BlockReport[]; microdataTy
   return { blocks, microdataTypes, findings }
 }
 
-function ensureScheme(input: string): string {
-  const s = input.trim()
-  return /^https?:\/\//i.test(s) ? s : `https://${s}`
-}
-
 const MAX_REDIRECTS = 20
 
 /**
@@ -614,7 +610,7 @@ async function follow(url: string, opts: Options): Promise<{ res: Response; fina
 /** Fetch a page (following redirects) and validate its structured data. */
 export async function checkUrl(input: string, options: Partial<Options> = {}): Promise<Report> {
   const opts = { ...DEFAULT_OPTIONS, ...options }
-  const url = ensureScheme(input)
+  const url = withScheme(input)
   const base: Report = { url, finalUrl: url, status: null, blocks: [], microdataTypes: [], findings: [] }
   let res: Response
   try {
