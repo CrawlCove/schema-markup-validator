@@ -261,3 +261,37 @@ describe('markup schema.org publishes as correct (1.3.2)', () => {
     expect(item({ name: 'Books' })).toContain('missing-type')
   })
 })
+
+describe('markup found on 731 UK business home pages (1.3.3)', () => {
+  const findings = (node: Record<string, unknown>) => validateBlock(JSON.stringify({ '@context': 'https://schema.org', ...node }), 0).findings
+  const errors = (node: Record<string, unknown>): string[] => findings(node).filter((f) => f.severity === 'error').map((f) => f.code)
+  const shop = { '@type': 'Store', name: 'Acme', address: { '@type': 'PostalAddress', streetAddress: '1 High Street' } }
+
+  it('names a list written with numbered keys and still reads it', () => {
+    const graph = { '@graph': { 1: { '@type': 'Product' }, 3: { '@type': 'WebSite', name: 'Acme', url: 'https://a.test/' } } }
+    expect(errors(graph).filter((c) => c === 'numbered-list')).toHaveLength(1)
+    expect(errors(graph)).toContain('missing-required')
+    expect(errors({ ...shop, sameAs: { 1: 'https://x.test/a' } })).toContain('numbered-list')
+    expect(errors(shop)).toEqual([])
+  })
+
+  it('warns about an address with no https: and does not fail on it', () => {
+    const f = findings({ '@type': 'WebSite', name: 'Acme', url: 'https://a.test/', image: '//images.squarespace-cdn.com/a.png' })
+    expect(f.filter((x) => x.severity === 'error')).toEqual([])
+    expect(f.find((x) => x.code === 'protocol-relative-url')?.message).toContain('Squarespace')
+    expect(errors({ ...shop, image: '/a.png' })).toContain('relative-url')
+  })
+
+  it('wants no price on the services a business lists', () => {
+    const offer = { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'Repairs' } }
+    expect(errors({ ...shop, makesOffer: [offer] })).toEqual([])
+    expect(errors({ ...shop, hasOfferCatalog: { '@type': 'OfferCatalog', name: 'Services', itemListElement: [offer] } })).toEqual([])
+    expect(errors({ '@type': 'Product', name: 'Kettle', offers: { '@type': 'Offer' } })).toContain('missing-required')
+  })
+
+  it('wants no details of a business or site that is only named', () => {
+    expect(errors({ '@type': 'WebPage', name: 'About', isPartOf: { '@type': 'WebSite', name: 'Acme' } })).toEqual([])
+    expect(errors({ '@type': 'Product', name: 'Kettle', offers: { '@type': 'Offer', price: '5', priceCurrency: 'GBP', seller: { '@type': 'Store', name: 'Acme' } } })).toEqual([])
+    expect(errors({ '@type': 'Store', name: 'Acme' })).toContain('missing-required')
+  })
+})

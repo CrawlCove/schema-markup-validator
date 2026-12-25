@@ -242,17 +242,44 @@ function contextOf(parsed: unknown): string | null {
   return null
 }
 
+/**
+ * Is this object a list that went out with numbers for keys, {"1": {}, "2": {}}?
+ * PHP writes one when an array's keys have a gap.
+ */
+function isNumbered(value: unknown): value is Record<string, unknown> {
+  if (!isNode(value)) return false
+  const keys = Object.keys(value)
+  return keys.length > 0 && keys.every((k) => /^\d+$/.test(k))
+}
+
+const asItems = (value: unknown): unknown[] => (Array.isArray(value) ? value : isNumbered(value) ? Object.values(value) : [value])
+
+/** Where the numbered lists sit, as paths. */
+function numberedLists(value: unknown, path = ''): string[] {
+  if (typeof value !== 'object' || value === null) return []
+  const numbered = isNumbered(value)
+  const inList = numbered || Array.isArray(value)
+  return [
+    ...(numbered ? [path || '(top level)'] : []),
+    ...Object.entries(value).flatMap(([k, v]) => numberedLists(v, inList ? `${path}[${k}]` : path ? `${path}.${k}` : k))
+  ]
+}
+
+/** Properties that name a business without describing it, so its address is not owed there. */
+const MENTIONS = new Set(['seller', 'offeredBy', 'publisher', 'provider', 'author', 'creator', 'copyrightHolder', 'brand', 'manufacturer', 'worksFor', 'memberOf', 'parentOrganization', 'sourceOrganization'])
+
 /** Flatten a parsed block to its content nodes (through arrays and @graph). Pure. */
 export function nodesOf(parsed: unknown): Record<string, unknown>[] {
   const nodes: Record<string, unknown>[] = []
   const collect = (value: unknown): void => {
-    if (Array.isArray(value)) {
-      for (const item of value) collect(item)
+    if (Array.isArray(value) || isNumbered(value)) {
+      for (const item of asItems(value)) collect(item)
       return
     }
     if (!isNode(value)) return
-    if (Array.isArray(value['@graph'])) {
-      for (const item of value['@graph'] as unknown[]) collect(item)
+    const graph = value['@graph']
+    if (Array.isArray(graph) || isNumbered(graph)) {
+      for (const item of asItems(graph)) collect(item)
       return
     }
     nodes.push(value)
@@ -401,6 +428,10 @@ function validateNode(node: Record<string, unknown>, block: number, path: string
     if (owner === 'ItemList' && (under === 'item' || under === 'itemListElement') && ['Event', 'LocalBusiness', 'Product'].includes(r.via)) required = ['name'] // a list page: the details live on the page it links to
     else if (owner === 'Quiz' && r.via === 'Question') required = ['acceptedAnswer'] // a flashcard, not an FAQ
     else if (r.via === 'Review' && (hasValue(node, 'positiveNotes') || hasValue(node, 'negativeNotes'))) required = required.filter((x) => x !== 'reviewRating') // pros and cons need no score
+    else if ((r.via === 'Offer' || r.via === 'AggregateOffer') && under !== null && ['makesOffer', 'itemListElement', 'itemOffered'].includes(under)) required = [] // services a business lists feed no rich result
+    else if (r.via === 'ListItem' && (under === 'nextItem' || under === 'previousItem')) required = []
+    else if (r.via === 'WebSite' && under === 'isPartOf') required = [] // the site a page belongs to, only mentioned
+    else if (r.via === 'LocalBusiness' && under !== null && MENTIONS.has(under)) required = required.filter((x) => x === 'name')
     for (const p of required) {
       const alts = p.split('|')
       if (!alts.some((a) => hasValue(node, a))) {
@@ -426,8 +457,7 @@ function validateNode(node: Record<string, unknown>, block: number, path: string
       continue
     }
     const childPath = path ? `${path}.${key}` : key
-    const values = Array.isArray(value) ? value : [value]
-    for (const v of values) {
+    for (const v of asItems(value)) {
       if (isNode(v)) {
         validateNode(v, block, childPath, into, depth + 1, owner, key, vocab)
         continue
@@ -439,7 +469,8 @@ function validateNode(node: Record<string, unknown>, block: number, path: string
       } else if (DATE_PROPS.has(key) && !ISO_DATE.test(v.trim())) into.push({ code: 'invalid-date', severity: 'error', block, message: `${childPath}: "${v}" is not an ISO 8601 date (2026-09-29 or 2026-09-29T14:30:00+01:00).` })
       else if (DURATION_PROPS.has(key) && !ISO_DURATION.test(v.trim())) into.push({ code: 'invalid-duration', severity: 'error', block, message: `${childPath}: "${v}" is not an ISO 8601 duration (PT30M, PT1H15M).` })
       else if (URL_PROPS.has(key) && !/^https?:\/\//i.test(v.trim()) && !/^(mailto:|tel:)/i.test(v.trim())) {
-        if (key === 'item' && isNode(node) && typesOf(node).includes('ListItem') && v.trim().startsWith('/')) into.push({ code: 'relative-url', severity: 'error', block, message: `${childPath}: "${v}" is relative; breadcrumb items must be absolute URLs.` })
+        if (key === 'item' && isNode(node) && typesOf(node).includes('ListItem') && v.trim().startsWith('/') && !v.trim().startsWith('//')) into.push({ code: 'relative-url', severity: 'error', block, message: `${childPath}: "${v}" is relative; breadcrumb items must be absolute URLs.` })
+        else if (v.trim().startsWith('//')) into.push({ code: 'protocol-relative-url', severity: 'warning', block, message: `${childPath}: "${v}" has no https: in front. It resolves on the page itself and nowhere else.${v.trim().startsWith('//images.squarespace-cdn.com/') ? ' Squarespace writes this line itself.' : ''}` })
         else if (/^\//.test(v.trim()) || /^(www\.|[a-z0-9-]+\.[a-z]{2,})/i.test(v.trim())) into.push({ code: 'relative-url', severity: 'error', block, message: `${childPath}: "${v}" is not an absolute URL; include the scheme and host.` })
       }
     }
@@ -497,6 +528,7 @@ export function validateBlock(text: string, index: number): { report: BlockRepor
   const context = contextOf(parsed)
   if (context === null) findings.push({ code: 'missing-context', severity: 'error', block: index, message: `Block ${index + 1} has no @context; add "@context": "https://schema.org".` })
   else if (context !== '(object)' && !/^https?:\/\/schema\.org\/?$/i.test(context)) findings.push({ code: 'wrong-context', severity: 'warning', block: index, message: `Block ${index + 1} @context is "${context}", not https://schema.org.` })
+  for (const where of numberedLists(parsed).slice(0, 10)) findings.push({ code: 'numbered-list', severity: 'error', block: index, message: `${where}: is an object with numbered keys, {"1": {…}, "2": {…}}, where a list belongs. Write [{…}, {…}]; in PHP, put array_values() round the array.` })
   // Names are only judged against schema.org when the block means schema.org.
   const vocab = !(context !== null && !/schema\.org/i.test(context)) && !definesTerms(parsed)
   const nodes = nodesOf(parsed)

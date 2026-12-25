@@ -37,7 +37,7 @@ https://crawlcove.github.io/seo-test-site/products/ember.html
 npx github:CrawlCove/schema-markup-validator https://www.example.com/product/widget
 
 # global command, from the release tarball:
-npm install -g https://github.com/CrawlCove/schema-markup-validator/archive/refs/tags/v1.3.2.tar.gz
+npm install -g https://github.com/CrawlCove/schema-markup-validator/archive/refs/tags/v1.3.3.tar.gz
 schema-validator --version
 ```
 
@@ -105,6 +105,8 @@ Recommended-property warnings are raised only for top-level nodes, the entities 
 | `partial-date` | warning | A year or a year and month (`2026-12`) is a valid date, but an event, offer, job, video or article needs the day. A `foundingDate` of `1986` is fine and is not reported. | Write the date in full. |
 | `invalid-duration` | error | Durations must be ISO 8601 (`PT30M`, `PT1H15M`), not "45 minutes". | Reformat. |
 | `relative-url` | error / warning | URLs in `url`, `image`, `logo`, breadcrumb `item`, `sameAs` and friends must be absolute; a relative `@id` is a warning. | Include scheme and host. |
+| `protocol-relative-url` | warning | An address that starts `//`. It resolves on the page itself and nowhere else. | Write `https:` in front. Squarespace writes one in its own markup, which you cannot change. |
+| `numbered-list` | error | `{"1": {…}, "2": {…}}` where a list belongs. PHP writes this when an array's keys have a gap. The items are still checked. | Write `[{…}, {…}]`; in PHP, `array_values()`. |
 | `empty-value` | warning | An empty string is worse than an absent property. | Drop it or fill it. |
 | `empty-block` | warning | The block parses but contains no nodes. | Remove it. |
 | `duplicate-type` | warning | `BreadcrumbList`, `FAQPage`, `WebSite` or `Organization` declared more than once on one page; search engines may pick either. | Keep one. |
