@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.2 (2026-12-25)
+
+Checked against the examples schema.org publishes. These are no longer reported:
+
+- A year, or a year and month, as a date: `"foundingDate": "1986"`. Where somebody
+  acts on the day (an event, an offer's end date, a job, an article) it is the new
+  `partial-date` warning instead of an error.
+- A `Role` that repeats the property it sits under, as schema.org/Role describes.
+- A breadcrumb `item` written as an `@id` and a name, with no `@type`.
+
 ## 1.3.1 (2026-12-24)
 
 - No longer stops with `ERR_ASSERTION` when a host answers with a large redirect,

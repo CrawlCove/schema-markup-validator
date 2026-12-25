@@ -232,3 +232,32 @@ describe('a host that closes the connection after a large response', () => {
     }
   })
 })
+
+describe('markup schema.org publishes as correct (1.3.2)', () => {
+  const codes = (node: Record<string, unknown>): string[] =>
+    validateBlock(JSON.stringify({ '@context': 'https://schema.org', ...node }), 0).findings.map((f) => f.code)
+  const org = { '@type': 'Organization', name: 'Acme', url: 'https://a.test/' }
+
+  it('takes a year or a year and month as a date', () => {
+    expect(codes({ ...org, foundingDate: '1986' })).not.toContain('invalid-date')
+    expect(codes({ ...org, foundingDate: '1986-05' })).not.toContain('partial-date')
+    expect(codes({ ...org, foundingDate: '1986-13' })).toContain('invalid-date')
+  })
+
+  it('asks for the day where somebody acts on it', () => {
+    expect(codes({ '@type': 'Event', name: 'Gig', startDate: '2026-12' })).toContain('partial-date')
+    expect(codes({ '@type': 'Offer', price: '10', priceCurrency: 'GBP', priceValidUntil: '2027' })).toContain('partial-date')
+  })
+
+  it('lets a Role repeat the property it sits under', () => {
+    const member = (extra: Record<string, unknown>) => codes({ '@type': 'MusicGroup', name: 'The Band', member: { '@type': 'OrganizationRole', ...extra } })
+    expect(member({ member: { '@type': 'Person', name: 'Ann' } })).not.toContain('property-not-on-type')
+    expect(member({ actor: { '@type': 'Person', name: 'Ann' } })).toContain('property-not-on-type')
+  })
+
+  it('needs no type on a breadcrumb item with an @id', () => {
+    const item = (i: Record<string, unknown>) => codes({ '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, item: i }] })
+    expect(item({ '@id': 'https://a.test/books', name: 'Books' })).not.toContain('missing-type')
+    expect(item({ name: 'Books' })).toContain('missing-type')
+  })
+})

@@ -111,6 +111,16 @@ const DATE_PROPS = new Set(['datePublished', 'dateModified', 'dateCreated', 'sta
 const URL_PROPS = new Set(['url', 'image', 'logo', 'contentUrl', 'thumbnailUrl', 'embedUrl', 'sameAs', 'item', '@id', 'mainEntityOfPage', 'target']);
 /** Properties whose string values should be ISO 8601 durations. */
 const DURATION_PROPS = new Set(['duration', 'prepTime', 'cookTime', 'totalTime', 'performTime']);
+/** A year, or a year and a month, is ISO 8601 too: "foundingDate": "1986". */
+const PARTIAL_DATE = /^\d{4}(-(0[1-9]|1[0-2]))?$/;
+const DAY_PROPS = new Set(['uploadDate', 'datePosted', 'validThrough', 'validFrom', 'priceValidUntil', 'expires', 'availabilityStarts', 'availabilityEnds', 'previousStartDate']);
+/** Dates somebody acts on: an event in "2026" is no use, a company founded in 1986 is fine. */
+function needsTheDay(key, types) {
+    const rules = types.map((t) => ruleFor(t)?.via);
+    return DAY_PROPS.has(key)
+        || (['startDate', 'endDate'].includes(key) && rules.includes('Event'))
+        || (['datePublished', 'dateModified'].includes(key) && rules.includes('Article'));
+}
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
 const ISO_DURATION = /^P(?!$)(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+(\.\d+)?S)?)?$/;
 export function isNode(value) {
@@ -221,7 +231,7 @@ const orList = (items) => (items.length <= 1 ? items.join('') : `${items.slice(0
  * wrong case is a property nothing reads, and a real property on the wrong
  * type is outside what schema.org defines for it. Warnings, never errors.
  */
-function vocabularyChecks(node, types, path, block, into) {
+function vocabularyChecks(node, types, path, block, into, under = null) {
     const schemaTypes = types.map((t) => (isSchemaType(t) ? t : properType(t))).filter((t) => typeof t === 'string');
     if (schemaTypes.length === 0)
         return;
@@ -241,6 +251,8 @@ function vocabularyChecks(node, types, path, block, into) {
             into.push({ code: 'unknown-property', severity: 'warning', block, type: schemaTypes[0], message: `${at}: "${key}" is not a schema.org property. JSON-LD keywords start with an @ sign: did you mean "@${key}"?` });
             continue;
         }
+        if (key === under && schemaTypes.some((t) => t.endsWith('Role')))
+            continue; // a Role repeats the property it sits under (schema.org/Role)
         if (allowed.has(key)) {
             const by = supersededBy(key);
             if (by)
@@ -326,7 +338,8 @@ function validateNode(node, block, path, into, depth = 0, ownerIn = null, under 
         return;
     // A bare reference {"@id": "..."} is a pointer, not a node — nothing to validate.
     if (types.length === 0) {
-        if (!(Object.keys(node).length === 1 && '@id' in node)) {
+        // A breadcrumb's item given as an @id with a name, as in schema.org's own example, needs no type either.
+        if (!('@id' in node && (Object.keys(node).length === 1 || under === 'item'))) {
             into.push({ code: 'missing-type', severity: depth === 0 ? 'error' : 'warning', block, message: `${label}: node has no @type, so search engines cannot tell what it describes.` });
         }
     }
@@ -400,6 +413,10 @@ function validateNode(node, block, path, into, depth = 0, ownerIn = null, under 
                 continue;
             if (v.trim() === '')
                 into.push({ code: 'empty-value', severity: 'warning', block, message: `${childPath}: is an empty string; drop the property or fill it in.` });
+            else if (DATE_PROPS.has(key) && PARTIAL_DATE.test(v.trim())) {
+                if (needsTheDay(key, types))
+                    into.push({ code: 'partial-date', severity: 'warning', block, message: `${childPath}: "${v}" is a valid date with no day; write it in full (2026-09-29).` });
+            }
             else if (DATE_PROPS.has(key) && !ISO_DATE.test(v.trim()))
                 into.push({ code: 'invalid-date', severity: 'error', block, message: `${childPath}: "${v}" is not an ISO 8601 date (2026-09-29 or 2026-09-29T14:30:00+01:00).` });
             else if (DURATION_PROPS.has(key) && !ISO_DURATION.test(v.trim()))
@@ -413,7 +430,7 @@ function validateNode(node, block, path, into, depth = 0, ownerIn = null, under 
         }
     }
     if (vocab)
-        vocabularyChecks(node, types, path, block, into);
+        vocabularyChecks(node, types, path, block, into, under);
     if (types.includes('AggregateRating') || types.includes('Rating'))
         ratingChecks(node, types, label, block, into);
     // Shape checks that need the parent: an FAQ with no Question children, a breadcrumb with no positions.

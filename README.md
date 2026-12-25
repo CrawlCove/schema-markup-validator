@@ -37,7 +37,7 @@ https://crawlcove.github.io/seo-test-site/products/ember.html
 npx github:CrawlCove/schema-markup-validator https://www.example.com/product/widget
 
 # global command, from the release tarball:
-npm install -g https://github.com/CrawlCove/schema-markup-validator/archive/refs/tags/v1.3.1.tar.gz
+npm install -g https://github.com/CrawlCove/schema-markup-validator/archive/refs/tags/v1.3.2.tar.gz
 schema-validator --version
 ```
 
@@ -102,6 +102,7 @@ Recommended-property warnings are raised only for top-level nodes, the entities 
 | `rating-out-of-range` | error | `ratingValue` must sit between `worstRating` and `bestRating` (Google assumes 1 to 5). | Set the scale, or fix the value. |
 | `thin-address` | warning | A `PostalAddress` outside a `JobPosting` with neither `streetAddress` nor `addressLocality`. Google marks no address sub-property required for LocalBusiness or Event, but asks for as full an address as possible. Inside a `JobPosting`, a missing `addressCountry` is a `missing-required` error instead. | Fill in the address. |
 | `invalid-date` | error | Dates must be ISO 8601 (`2026-09-29` or `2026-09-29T14:30:00+01:00`). `29/09/2026` is ignored. | Reformat. |
+| `partial-date` | warning | A year or a year and month (`2026-12`) is a valid date, but an event, offer, job, video or article needs the day. A `foundingDate` of `1986` is fine and is not reported. | Write the date in full. |
 | `invalid-duration` | error | Durations must be ISO 8601 (`PT30M`, `PT1H15M`), not "45 minutes". | Reformat. |
 | `relative-url` | error / warning | URLs in `url`, `image`, `logo`, breadcrumb `item`, `sameAs` and friends must be absolute; a relative `@id` is a warning. | Include scheme and host. |
 | `empty-value` | warning | An empty string is worse than an absent property. | Drop it or fill it. |
