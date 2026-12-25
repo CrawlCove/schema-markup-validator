@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.6 (2026-12-25)
+
+- `--file` reads UTF-16, which PowerShell's `>` writes. It reported no structured data.
+- A file that cannot be read says so in one line and exits with code 2.
+
 ## 1.3.5 (2026-12-25)
 
 - `localhost:3000` and private addresses without a scheme are tried over http.
