@@ -154,7 +154,8 @@ export function extractJsonLdBlocks(html) {
     let m;
     while ((m = re.exec(html)) !== null) {
         const attrs = m[1];
-        const type = /\btype\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i.exec(attrs);
+        // Not the type inside data-alt-type="application/ld+json", which a cookie banner puts on its script.
+        const type = /(?:^|[\s"'/])type\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i.exec(attrs);
         // ASP.NET writes the plus sign as an entity: application/ld&#x2B;json.
         const t = (type?.[1] ?? type?.[2] ?? type?.[3] ?? '').replace(/&#x2b;|&#43;|&plus;/gi, '+').trim().toLowerCase();
         if (t !== 'application/ld+json')
@@ -167,7 +168,7 @@ export function extractJsonLdBlocks(html) {
 export function extractMicrodataTypes(html) {
     const out = new Set();
     for (const tag of html.match(/<[a-z][^>]*\bitemscope\b[^>]*>/gi) ?? []) {
-        const m = /\bitemtype\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i.exec(tag);
+        const m = /[\s"'/]itemtype\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i.exec(tag);
         const v = (m?.[1] ?? m?.[2] ?? m?.[3] ?? '').trim();
         if (v)
             for (const t of v.split(/\s+/))
@@ -342,7 +343,7 @@ function ratingChecks(node, types, label, block, into) {
     if (value < worst || value > best)
         into.push({ code: 'rating-out-of-range', severity: 'error', block, type, message: `${label}: ratingValue ${value} is outside its ${worst} to ${best} scale (Google assumes 1 to 5 where worstRating or bestRating is missing).` });
 }
-function validateNode(node, block, path, into, depth = 0, ownerIn = null, under = null, vocab = true, described = new Set()) {
+function validateNode(node, block, path, into, depth = 0, ownerIn = null, under = null, vocab = true, described = new Map()) {
     if (depth > 8)
         return;
     const types = typesOf(node);
@@ -364,7 +365,8 @@ function validateNode(node, block, path, into, depth = 0, ownerIn = null, under 
         return;
     // {"@id": "#ann", "name": "Ann"}, as Yoast and Rank Math write an author: JSON-LD joins it to
     // the node with that @id, so its type and required properties are judged there, not here.
-    const pointer = depth > 0 && typeof node['@id'] === 'string' && described.has(node['@id']);
+    const elsewhere = typeof node['@id'] === 'string' ? described.get(node['@id']) : undefined;
+    const pointer = depth > 0 && elsewhere !== undefined;
     // A bare reference {"@id": "..."} is a pointer, not a node — nothing to validate.
     if (types.length === 0 && !pointer) {
         // A breadcrumb's item given as an @id with a name, as in schema.org's own example, needs no type either.
@@ -417,7 +419,7 @@ function validateNode(node, block, path, into, depth = 0, ownerIn = null, under 
             required = [];
         for (const p of required) {
             const alts = p.split('|');
-            if (!alts.some((a) => hasValue(node, a))) {
+            if (!alts.some((a) => hasValue(node, a) || elsewhere?.has(a))) {
                 // Ratings and reviews can only come from real users: an invented
                 // aggregateRating is a policy violation, not a fix, so say so rather
                 // than let CI pressure someone into fabricating one.
@@ -430,7 +432,7 @@ function validateNode(node, block, path, into, depth = 0, ownerIn = null, under 
         // building a rich result for, and warning about its sameAs is noise.
         if (depth === 0)
             for (const p of r.rule.recommended) {
-                if (!hasValue(node, p))
+                if (!p.split('|').some((a) => hasValue(node, a) || elsewhere?.has(a)))
                     into.push({ code: 'missing-recommended', severity: 'warning', block, type: t, message: `${label}: ${t} has no "${p}" (recommended by Google; more properties, more rich-result features).` });
             }
     }
@@ -517,13 +519,21 @@ function validateNode(node, block, path, into, depth = 0, ownerIn = null, under 
         });
     }
 }
-/** Validate one raw JSON-LD block. Pure. */
-/** The @ids of the nodes a block writes out with a type, for the pointers elsewhere on the page. */
-function describedIds(parsed) {
-    return nodesOf(parsed).flatMap((n) => (typeof n['@id'] === 'string' && typesOf(n).length > 0 ? [n['@id']] : []));
+/** Adds the typed nodes a block writes out, with the properties that have a value. */
+function describe(parsed, into) {
+    for (const n of nodesOf(parsed)) {
+        const id = n['@id'];
+        if (typeof id !== 'string' || typesOf(n).length === 0)
+            continue;
+        const has = into.get(id) ?? new Set();
+        for (const key of Object.keys(n))
+            if (hasValue(n, key))
+                has.add(key);
+        into.set(id, has);
+    }
 }
 /** Validate one JSON-LD block. `described` holds the @ids the page's other blocks describe. Pure. */
-export function validateBlock(text, index, described = new Set()) {
+export function validateBlock(text, index, described = new Map()) {
     const findings = [];
     let parsed;
     try {
@@ -544,7 +554,8 @@ export function validateBlock(text, index, described = new Set()) {
     // Names are only judged against schema.org when the block means schema.org.
     const vocab = !(context !== null && !/schema\.org/i.test(context)) && !definesTerms(parsed);
     const nodes = nodesOf(parsed);
-    const ids = new Set([...described, ...describedIds(parsed)]);
+    const ids = new Map([...described].map(([id, has]) => [id, new Set(has)]));
+    describe(parsed, ids);
     if (nodes.length === 0)
         findings.push({ code: 'empty-block', severity: 'warning', block: index, message: `Block ${index + 1} parses but contains no nodes.` });
     const types = [];
@@ -560,11 +571,14 @@ export function validateHtml(html) {
     const microdataTypes = extractMicrodataTypes(html);
     const blocks = [];
     const findings = [];
-    const described = new Set();
+    const described = new Map();
+    const declared = [];
     for (const text of raw) {
         try {
-            for (const id of describedIds(JSON.parse(text)))
-                described.add(id);
+            const parsed = JSON.parse(text);
+            describe(parsed, described);
+            for (const n of nodesOf(parsed))
+                declared.push({ id: n['@id'], types: typesOf(n) });
         }
         catch {
             // validateBlock reports the block that does not parse
@@ -581,10 +595,12 @@ export function validateHtml(html) {
         else
             findings.push({ code: 'no-structured-data', severity: 'warning', message: 'No JSON-LD blocks and no microdata found on this page.' });
     }
-    const all = blocks.flatMap((b) => b.types);
     for (const t of ['BreadcrumbList', 'FAQPage', 'WebSite', 'Organization']) {
-        if (all.filter((x) => x === t).length > 1)
-            findings.push({ code: 'duplicate-type', severity: 'warning', type: t, message: `${t} is declared ${all.filter((x) => x === t).length} times on one page; search engines may pick either.` });
+        // Two nodes with one @id are one entity written in two places.
+        const of = declared.filter((d) => d.types.includes(t));
+        const times = of.filter((d, i) => typeof d.id !== 'string' || of.findIndex((x) => x.id === d.id) === i).length;
+        if (times > 1)
+            findings.push({ code: 'duplicate-type', severity: 'warning', type: t, message: `${t} is declared ${times} times on one page; search engines may pick either.` });
     }
     return { blocks, microdataTypes, findings };
 }

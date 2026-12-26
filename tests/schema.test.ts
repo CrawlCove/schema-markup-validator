@@ -316,4 +316,28 @@ describe('a node joined to another by @id', () => {
     expect(errors(validateHtml(ld({ ...ctx, '@graph': [page, shop] })))).toEqual([])
     expect(errors(validateHtml(ld({ ...ctx, '@graph': [page] })))).not.toEqual([])
   })
+  it('reads what one @id says in two blocks as one thing', () => {
+    const shop = { '@type': 'Store', '@id': 'https://a.test/#shop' }
+    const both = ld({ ...ctx, ...shop, name: 'Acme' }) + ld({ ...ctx, ...shop, address: '1 High St' })
+    const missing = (html: string) => validateHtml(html).findings.filter((x) => x.code === 'missing-required')
+    expect(missing(both)).toEqual([])
+    expect(missing(ld({ ...ctx, ...shop, name: 'Acme' }))).toHaveLength(1)
+    expect(missing(both.replace('#shop', '#other'))).not.toEqual([])
+  })
+  it('counts one @id written twice as one Organization, and two of them as two', () => {
+    const org = { ...ctx, '@type': 'Organization', '@id': 'https://a.test/#org', name: 'Acme' }
+    expect(codes(validateHtml(ld(org) + ld(org)))).not.toContain('duplicate-type')
+    expect(codes(validateHtml(ld(org) + ld({ ...org, '@id': 'https://a.test/#two' })))).toContain('duplicate-type')
+  })
+})
+
+describe('attributes that only end in the name we read', () => {
+  it('leaves a script alone whose type is held back by a cookie banner', () => {
+    const held = '<script data-alt-type="application/ld+json" type="text/plain">not json</script>'
+    expect(codes(validateHtml(held))).toEqual(['no-structured-data'])
+    expect(validateHtml(held + ld({ ...ctx, '@type': 'Thing', name: 'x' })).blocks).toHaveLength(1)
+  })
+  it('takes itemtype, not data-itemtype', () => {
+    expect(codes(validateHtml('<div data-itemtype="https://schema.org/Product">x</div>'))).toEqual(['no-structured-data'])
+  })
 })
