@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.7 (2026-12-26)
+
+- Two nodes with the same `@id` are read as one, also across blocks. A `Store` with its
+  name in one block and its address in another was reported as missing its address, an error.
+- `duplicate-type` no longer counts one `@id` written twice as two.
+- `data-alt-type="application/ld+json"`, which a cookie banner puts on a script it holds back,
+  is no longer read as a JSON-LD block.
+
 ## 1.3.6 (2026-12-25)
 
 - `--file` reads UTF-16, which PowerShell's `>` writes. It reported no structured data.
