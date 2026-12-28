@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.9 (2026-12-28)
+
+- No language is asked for. Node adds `accept-language: *` to every request, and some sites cannot read it:
+  rhs.org.uk answers that with 404 on every page.
+
 ## 1.3.8 (2026-12-28)
 
 - Two different breadcrumb trails on one page are no longer reported. Google allows them;
