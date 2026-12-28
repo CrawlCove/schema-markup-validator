@@ -37,7 +37,7 @@ https://crawlcove.github.io/seo-test-site/products/ember.html
 npx github:CrawlCove/schema-markup-validator https://www.example.com/product/widget
 
 # global command, from the release tarball:
-npm install -g https://github.com/CrawlCove/schema-markup-validator/archive/refs/tags/v1.3.7.tar.gz
+npm install -g https://github.com/CrawlCove/schema-markup-validator/archive/refs/tags/v1.3.8.tar.gz
 schema-validator --version
 ```
 
@@ -97,7 +97,7 @@ Recommended-property warnings are raised only for top-level nodes, the entities 
 | `missing-required` | error | A property Google's docs list as required for that type's rich result (`a or b` means either satisfies it). | Add it. Subtypes such as `BlogPosting` or `Restaurant` are checked against their parent's rules. |
 | `missing-recommended` | warning | A property Google lists as recommended; without it the rich result has fewer features or may not be eligible for some placements. | Add it when you have the data. |
 | `wrong-nested-type` | error | An FAQPage's `mainEntity` items must be `Question`s with an `acceptedAnswer`. | Fix the nested type. |
-| `breadcrumb-positions` | error | ListItem positions must run 1, 2, 3 with no gaps. | Renumber. |
+| `breadcrumb-positions` | warning | ListItem positions should run 1, 2, 3 with no gaps. | Renumber. |
 | `rating-no-reviews` | error | `reviewCount` or `ratingCount` is 0, so there is no average for Google to show. | Leave `aggregateRating` out until there is a genuine review. |
 | `rating-out-of-range` | error | `ratingValue` must sit between `worstRating` and `bestRating` (Google assumes 1 to 5). | Set the scale, or fix the value. |
 | `thin-address` | warning | A `PostalAddress` outside a `JobPosting` with neither `streetAddress` nor `addressLocality`. Google marks no address sub-property required for LocalBusiness or Event, but asks for as full an address as possible. Inside a `JobPosting`, a missing `addressCountry` is a `missing-required` error instead. | Fill in the address. |
@@ -109,7 +109,7 @@ Recommended-property warnings are raised only for top-level nodes, the entities 
 | `numbered-list` | error | `{"1": {…}, "2": {…}}` where a list belongs. PHP writes this when an array's keys have a gap. The items are still checked. | Write `[{…}, {…}]`; in PHP, `array_values()`. |
 | `empty-value` | warning | An empty string is worse than an absent property. | Drop it or fill it. |
 | `empty-block` | warning | The block parses but contains no nodes. | Remove it. |
-| `duplicate-type` | warning | `BreadcrumbList`, `FAQPage`, `WebSite` or `Organization` declared more than once on one page; search engines may pick either. | Keep one. |
+| `duplicate-type` | warning | `FAQPage`, `WebSite` or `Organization` declared more than once on one page, where search engines may pick either, or the same breadcrumb trail twice. Two different trails are fine. | Keep one. |
 
 ## Works with CrawlCove
 

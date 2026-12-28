@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.8 (2026-12-28)
+
+- Two different breadcrumb trails on one page are no longer reported. Google allows them;
+  only the same trail twice is a `duplicate-type` warning.
+- `breadcrumb-positions` is a warning, not an error. Google says position 1 is the start of
+  the trail, not that it rejects a trail numbered otherwise.
+- A `WebSite` without a `name` is an error on the home page only, the one page where Google
+  reads the site name.
+
 ## 1.3.7 (2026-12-26)
 
 - Two nodes with the same `@id` are read as one, also across blocks. A `Store` with its
