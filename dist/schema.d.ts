@@ -83,8 +83,8 @@ export declare function validateBlock(text: string, index: number, described?: D
     report: BlockReport;
     findings: Finding[];
 };
-/** Validate a whole HTML document's structured data. Pure. */
-export declare function validateHtml(html: string): {
+/** Validate a whole HTML document's structured data. Pure. Pass its address if it has one: some rules hold on a home page only. */
+export declare function validateHtml(html: string, url?: string): {
     blocks: BlockReport[];
     microdataTypes: string[];
     findings: Finding[];

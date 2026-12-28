@@ -163,6 +163,17 @@ describe('validateHtml (pure)', () => {
     const dup = validateHtml(ld({ ...ctx, '@type': 'WebSite', name: 'a', url: 'https://a.test', potentialAction: { '@type': 'SearchAction', target: 'https://a.test/?q={q}', 'query-input': 'required name=q' } }) + ld({ ...ctx, '@type': 'WebSite', name: 'b', url: 'https://b.test', potentialAction: { '@type': 'SearchAction', target: 'https://b.test/?q={q}', 'query-input': 'required name=q' } }))
     expect(codes(dup)).toEqual(['duplicate-type'])
   })
+  it('allows two breadcrumb trails and reports the same one twice', () => {
+    const trail = (names: string[]) => ld({ ...ctx, '@type': 'BreadcrumbList', itemListElement: names.map((name, i) => ({ '@type': 'ListItem', position: i + 1, name, item: `https://a.test/${i}` })) })
+    const books = trail(['Books', 'Science Fiction', 'Award Winners'])
+    expect(codes(validateHtml(books + trail(['Literature', 'Award Winners'])))).toEqual([])
+    expect(codes(validateHtml(books + trail(['books', 'Science Fiction ', 'Award Winners'])))).toEqual(['duplicate-type'])
+  })
+  it('wants a name on a WebSite on the home page only', () => {
+    const site = ld({ ...ctx, '@type': 'WebSite', url: 'https://a.test/' })
+    for (const home of ['https://a.test/', 'https://a.test/?x=1', undefined]) expect(codes(validateHtml(site, home))).toEqual(['missing-required'])
+    expect(codes(validateHtml(site, 'https://a.test/food/recipes'))).toEqual([])
+  })
   it('checkText accepts a bare JSON-LD document', () => {
     const r = checkText(JSON.stringify({ ...ctx, '@type': 'Organization', name: 'Crawl Cove', url: 'https://crawlcove.com', logo: 'https://crawlcove.com/l.png', sameAs: [], contactPoint: { '@type': 'ContactPoint' } }), 'x.json')
     expect(r.blocks).toHaveLength(1)

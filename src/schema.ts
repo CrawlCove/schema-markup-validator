@@ -513,7 +513,7 @@ function validateNode(node: Record<string, unknown>, block: number, path: string
     const positions = items.map((i) => Number(i.position)).filter((n) => Number.isFinite(n))
     if (items.length > 0 && positions.length === items.length) {
       const sorted = [...positions].sort((a, b) => a - b)
-      if (sorted.some((p, i) => p !== i + 1)) into.push({ code: 'breadcrumb-positions', severity: 'error', block, type: 'BreadcrumbList', message: `${label}: ListItem positions must be 1, 2, 3… with no gaps (found ${positions.join(', ')}).` })
+      if (sorted.some((p, i) => p !== i + 1)) into.push({ code: 'breadcrumb-positions', severity: 'warning', block, type: 'BreadcrumbList', message: `${label}: ListItem positions should run 1, 2, 3 with no gaps (found ${positions.join(', ')}). Google counts position 1 as the start of the trail.` })
     }
     items.forEach((i, idx) => {
       const last = idx === items.length - 1
@@ -564,19 +564,32 @@ export function validateBlock(text: string, index: number, described: Described 
   return { report: { index, parsed: true, context, types, nodes: nodes.length }, findings }
 }
 
-/** Validate a whole HTML document's structured data. Pure. */
-export function validateHtml(html: string): { blocks: BlockReport[]; microdataTypes: string[]; findings: Finding[] } {
+/** The names in a breadcrumb trail, in order. */
+function trailOf(node: Record<string, unknown>): string {
+  const items = (Array.isArray(node.itemListElement) ? node.itemListElement : [node.itemListElement]).filter(isNode)
+  const names = items.map((i) => i.name ?? (isNode(i.item) ? i.item.name : undefined)).map((n) => (typeof n === 'string' ? n.trim().toLowerCase() : ''))
+  return names.some((n) => n !== '') ? names.join(' > ') : ''
+}
+
+/** Validate a whole HTML document's structured data. Pure. Pass its address if it has one: some rules hold on a home page only. */
+export function validateHtml(html: string, url?: string): { blocks: BlockReport[]; microdataTypes: string[]; findings: Finding[] } {
   const raw = extractJsonLdBlocks(html)
   const microdataTypes = extractMicrodataTypes(html)
   const blocks: BlockReport[] = []
   const findings: Finding[] = []
   const described = new Map<string, Set<string>>()
   const declared: { id: unknown; types: string[] }[] = []
+  const trails = new Map<string, number>()
   for (const text of raw) {
     try {
       const parsed: unknown = JSON.parse(text)
       describe(parsed, described)
-      for (const n of nodesOf(parsed)) declared.push({ id: n['@id'], types: typesOf(n) })
+      for (const n of nodesOf(parsed)) {
+        const types = typesOf(n)
+        const trail = types.includes('BreadcrumbList') ? trailOf(n) : ''
+        if (trail !== '') trails.set(trail, (trails.get(trail) ?? 0) + 1)
+        declared.push({ id: n['@id'], types })
+      }
     } catch {
       // validateBlock reports the block that does not parse
     }
@@ -590,13 +603,18 @@ export function validateHtml(html: string): { blocks: BlockReport[]; microdataTy
     if (microdataTypes.length > 0) findings.push({ code: 'microdata-only', severity: 'warning', message: `No JSON-LD; structured data is microdata only (${microdataTypes.slice(0, 5).join(', ')}). Google prefers JSON-LD and this tool validates only JSON-LD.` })
     else findings.push({ code: 'no-structured-data', severity: 'warning', message: 'No JSON-LD blocks and no microdata found on this page.' })
   }
-  for (const t of ['BreadcrumbList', 'FAQPage', 'WebSite', 'Organization']) {
+  // Google: "you can specify multiple breadcrumb trails for a single page". Only the same trail twice is a mistake.
+  const repeated = Math.max(0, ...trails.values())
+  if (repeated > 1) findings.push({ code: 'duplicate-type', severity: 'warning', type: 'BreadcrumbList', message: `The same breadcrumb trail is declared ${repeated} times on one page; one is enough.` })
+  for (const t of ['FAQPage', 'WebSite', 'Organization']) {
     // Two nodes with one @id are one entity written in two places.
     const of = declared.filter((d) => d.types.includes(t))
     const times = of.filter((d, i) => typeof d.id !== 'string' || of.findIndex((x) => x.id === d.id) === i).length
     if (times > 1) findings.push({ code: 'duplicate-type', severity: 'warning', type: t, message: `${t} is declared ${times} times on one page; search engines may pick either.` })
   }
-  return { blocks, microdataTypes, findings }
+  // Google reads the site name from the home page only, so elsewhere a WebSite without one costs nothing.
+  const inner = url !== undefined && new URL(url).pathname !== '/'
+  return { blocks, microdataTypes, findings: inner ? findings.filter((f) => f.code !== 'missing-required' || f.type !== 'WebSite') : findings }
 }
 
 const MAX_REDIRECTS = 20
@@ -645,7 +663,7 @@ export async function checkUrl(input: string, options: Partial<Options> = {}): P
     return base
   }
   const html = Buffer.from(await res.arrayBuffer()).subarray(0, MAX_BODY_BYTES).toString('utf8')
-  return { ...base, ...validateHtml(html) }
+  return { ...base, ...validateHtml(html, base.finalUrl) }
 }
 
 /** Validate an HTML file or a bare JSON-LD document from disk/stdin. */
